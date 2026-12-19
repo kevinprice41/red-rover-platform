@@ -1,0 +1,1420 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Red Rover tenant VPC — internal or external exposure, security groups, optional VPN, Direct Connect, and same-Region peering
+Parameters:
+  ClientId:
+    Type: String
+    AllowedPattern: '^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$'
+  EnvironmentId:
+    Type: String
+    AllowedPattern: '^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$'
+  NetworkName:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^[a-z0-9][a-z0-9-]{0,16}[a-z0-9]$'
+    Description: Optional suffix so a second VPC in this account has distinct names. Empty keeps the original names.
+  VpcCidr:
+    Type: String
+    Description: IPAM-approved aligned IPv4 /16
+    AllowedPattern: '([0-9]{1,3}\.){2}0\.0/16'
+  ZoneA:
+    Type: AWS::EC2::AvailabilityZone::Name
+  ZoneB:
+    Type: AWS::EC2::AvailabilityZone::Name
+  S3PrefixListId:
+    Type: String
+    Description: Regional com.amazonaws.REGION.s3 managed prefix list ID
+  FlowLogBucketArn:
+    Type: String
+    Description: S3 ARN for VPC flow logs (bucket policy must allow log delivery)
+  ExposureMode:
+    Type: String
+    Default: private
+    AllowedValues: [private, public-edge, public-gateway]
+    Description: public-edge and public-gateway attach an IGW route to the edge subnets only. private is internal-only and has no internet gateway.
+  EnableNat:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['true', 'false']
+    Description: One NAT gateway in each edge subnet. Requires the internet gateway. Only the application route tables get the default route. The data tier does not.
+  WorkloadPort:
+    Type: Number
+    Default: 443
+    MinValue: 1
+    MaxValue: 65535
+    Description: Port the edge security groups may open toward workloads. Load balancers listen on 443.
+  EnableBedrock:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['true', 'false']
+    Description: Create the Bedrock Runtime and control-plane interface endpoints. Calls stay on these endpoints. A NAT gateway does not become a Bedrock path.
+  BedrockFips:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['true', 'false']
+    Description: Use the FIPS endpoint service names. Only in Regions that publish bedrock-fips and bedrock-runtime-fips. The gateway must call those hostnames.
+  CustomerGatewayIp:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^([0-9]{1,3}\.){3}[0-9]{1,3}$'
+    Description: Public IPv4 of the customer VPN device. Empty leaves Site-to-Site VPN off. AWS generates the pre-shared keys.
+  CustomerGatewayBgpAsn:
+    Type: Number
+    Default: 65000
+    MinValue: 1
+    MaxValue: 4294967294
+    Description: BGP ASN of the customer gateway. AWS requires it even when routing is static.
+  VpnGatewayAsn:
+    Type: Number
+    Default: 64512
+    MinValue: 64512
+    MaxValue: 4294967294
+    Description: Private ASN on this VPC virtual private gateway. Must differ from the customer ASN.
+  VpnRouting:
+    Type: String
+    Default: bgp
+    AllowedValues: [bgp, static]
+  VpnDestinationCidr:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^([0-9]{1,3}\.){3}[0-9]{1,3}/([0-9]|[1-2][0-9]|3[0-2])$'
+    Description: On-premises prefix. Required when VpnRouting is static.
+  VpnDestinationCidrExtra:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^([0-9]{1,3}\.){3}[0-9]{1,3}/([0-9]|[1-2][0-9]|3[0-2])$'
+    Description: Optional second static VPN prefix.
+  DirectConnectGatewayId:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+    Description: Existing Direct Connect gateway. Empty leaves Direct Connect off. This template does not create the physical connection.
+  DirectConnectAcceptRoleArn:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^arn:aws[a-z-]*:iam::[0-9]{12}:role/.+$'
+    Description: Role in the Direct Connect gateway account that accepts the association. Empty when the gateway is in this account.
+  HybridClientCidr:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^([0-9]{1,3}\.){3}[0-9]{1,3}/([0-9]|[1-2][0-9]|3[0-2])$'
+    Description: On-premises prefix allowed to the internal load balancer. Also the resolver client prefix when hybrid DNS is on. Not applied to the public edge group.
+  EnableHybridDns:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['true', 'false']
+    Description: Inbound Route 53 Resolver in the endpoint subnets. Requires VPN or Direct Connect and HybridClientCidr.
+  PeerVpcId:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^vpc-[0-9a-f]+$'
+    Description: Same-Region VPC to peer with. Security group references do not cross Regions. Empty leaves peering off.
+  PeerVpcCidr:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^([0-9]{1,3}\.){3}[0-9]{1,3}/([0-9]|[1-2][0-9]|3[0-2])$'
+  PeerWorkloadRouteTableId:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^rtb-[0-9a-f]+$'
+  PeerWorkloadRouteTableIdB:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^rtb-[0-9a-f]+$'
+    Description: Second application route table in the peered VPC, so both Availability Zones learn the peer CIDR.
+  PeerWorkloadGroupId:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^sg-[0-9a-f]+$'
+    Description: Workload security group in the peered VPC. Traffic crosses only by a reference to this group.
+Rules:
+  DistinctZones:
+    Assertions:
+      - Assert: !Not [!Equals [!Ref ZoneA, !Ref ZoneB]]
+        AssertDescription: Choose two distinct Availability Zones.
+  PeerComplete:
+    RuleCondition: !Not [!Equals [!Ref PeerVpcId, '']]
+    Assertions:
+      - Assert: !Not [!Equals [!Ref PeerVpcCidr, '']]
+        AssertDescription: Peering requires PeerVpcCidr.
+      - Assert: !Not [!Equals [!Ref PeerWorkloadRouteTableId, '']]
+        AssertDescription: Peering requires PeerWorkloadRouteTableId.
+      - Assert: !Not [!Equals [!Ref PeerWorkloadGroupId, '']]
+        AssertDescription: Peering requires PeerWorkloadGroupId.
+      - Assert: !Not [!Equals [!Ref PeerVpcCidr, !Ref VpcCidr]]
+        AssertDescription: The peered CIDR must be a different prefix.
+  StaticVpnCidr:
+    RuleCondition: !Not [!Equals [!Ref CustomerGatewayIp, '']]
+    Assertions:
+      - Assert: !Not [!Equals [!Ref CustomerGatewayBgpAsn, !Ref VpnGatewayAsn]]
+        AssertDescription: The customer BGP ASN and the virtual private gateway ASN must differ.
+      - Assert: !Or
+          - !Not [!Equals [!Ref VpnRouting, static]]
+          - !Not [!Equals [!Ref VpnDestinationCidr, '']]
+        AssertDescription: Static VPN routing requires VpnDestinationCidr.
+  HybridDnsRequirements:
+    RuleCondition: !Equals [!Ref EnableHybridDns, 'true']
+    Assertions:
+      - Assert: !Not [!Equals [!Ref HybridClientCidr, '']]
+        AssertDescription: Hybrid DNS requires HybridClientCidr.
+      - Assert: !Or
+          - !Not [!Equals [!Ref CustomerGatewayIp, '']]
+          - !Not [!Equals [!Ref DirectConnectGatewayId, '']]
+        AssertDescription: Hybrid DNS requires VPN or Direct Connect on this network.
+  NatRequiresGateway:
+    RuleCondition: !Equals [!Ref EnableNat, 'true']
+    Assertions:
+      - Assert: !Or
+          - !Equals [!Ref ExposureMode, public-edge]
+          - !Equals [!Ref ExposureMode, public-gateway]
+        AssertDescription: NAT gateways sit in the edge subnets and require the internet gateway.
+Conditions:
+  PublicEdge: !Or
+    - !Equals [!Ref ExposureMode, public-edge]
+    - !Equals [!Ref ExposureMode, public-gateway]
+  Bedrock: !Equals [!Ref EnableBedrock, 'true']
+  FipsEndpoints: !Equals [!Ref BedrockFips, 'true']
+  HasNetworkName: !Not [!Equals [!Ref NetworkName, '']]
+  HasVpn: !Not [!Equals [!Ref CustomerGatewayIp, '']]
+  HasDirectConnect: !Not [!Equals [!Ref DirectConnectGatewayId, '']]
+  HasVirtualGateway: !Or
+    - !Condition HasVpn
+    - !Condition HasDirectConnect
+  HasDxAcceptRole: !Not [!Equals [!Ref DirectConnectAcceptRoleArn, '']]
+  VpnStatic: !And
+    - !Condition HasVpn
+    - !Equals [!Ref VpnRouting, static]
+  VpnStaticExtra: !And
+    - !Condition VpnStatic
+    - !Not [!Equals [!Ref VpnDestinationCidrExtra, '']]
+  HasHybridCidr: !Not [!Equals [!Ref HybridClientCidr, '']]
+  HybridDns: !And
+    - !Equals [!Ref EnableHybridDns, 'true']
+    - !Condition HasHybridCidr
+    - !Condition HasVirtualGateway
+  Peer: !Not [!Equals [!Ref PeerVpcId, '']]
+  PeerRouteTableB: !And
+    - !Condition Peer
+    - !Not [!Equals [!Ref PeerWorkloadRouteTableIdB, '']]
+  NatGateways: !And
+    - !Equals [!Ref EnableNat, 'true']
+    - !Condition PublicEdge
+Resources:
+  Vpc:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: !Ref VpcCidr
+      EnableDnsHostnames: true
+      EnableDnsSupport: true
+      Tags:
+        - Key: Name
+          Value: !If
+            - HasNetworkName
+            - !Sub 'red-rover-${ClientId}-${EnvironmentId}-${NetworkName}'
+            - !Sub 'red-rover-${ClientId}-${EnvironmentId}'
+        - Key: red-rover:clientId
+          Value: !Ref ClientId
+        - Key: red-rover:environmentId
+          Value: !Ref EnvironmentId
+        - Key: red-rover:exposure
+          Value: !Ref ExposureMode
+
+  FlowLog:
+    Type: AWS::EC2::FlowLog
+    Properties:
+      ResourceType: VPC
+      ResourceId: !Ref Vpc
+      TrafficType: ALL
+      LogDestinationType: s3
+      LogDestination: !Ref FlowLogBucketArn
+      MaxAggregationInterval: 60
+      Tags:
+        - Key: red-rover:clientId
+          Value: !Ref ClientId
+
+  InternetGateway:
+    Type: AWS::EC2::InternetGateway
+    Condition: PublicEdge
+    Properties:
+      Tags:
+        - Key: Name
+          Value: !Sub 'red-rover-${ClientId}-${EnvironmentId}-igw'
+  AttachGateway:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Condition: PublicEdge
+    Properties:
+      VpcId: !Ref Vpc
+      InternetGatewayId: !Ref InternetGateway
+
+  WorkloadRoutes:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Vpc
+      Tags:
+        - Key: Name
+          Value: !Sub 'red-rover-${ClientId}-${EnvironmentId}-application-a'
+        - Key: Tier
+          Value: application
+  WorkloadRoutesB:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Vpc
+      Tags:
+        - Key: Name
+          Value: !Sub 'red-rover-${ClientId}-${EnvironmentId}-application-b'
+        - Key: Tier
+          Value: application
+  EndpointRoutes:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Vpc
+      Tags:
+        - Key: Name
+          Value: !Sub 'red-rover-${ClientId}-${EnvironmentId}-endpoint'
+  DataRoutes:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Vpc
+      Tags:
+        - Key: Name
+          Value: !Sub 'red-rover-${ClientId}-${EnvironmentId}-data'
+  PublicEdgeRoutes:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Vpc
+      Tags:
+        - Key: Name
+          Value: !Sub 'red-rover-${ClientId}-${EnvironmentId}-public-edge'
+  PublicDefaultRoute:
+    Type: AWS::EC2::Route
+    Condition: PublicEdge
+    DependsOn: AttachGateway
+    Properties:
+      RouteTableId: !Ref PublicEdgeRoutes
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId: !Ref InternetGateway
+
+  # NAT lives in the edge subnets, one per AZ. Application subnets default-route to the NAT in the same AZ.
+  # Data and endpoint tables do not. NAT requires the internet gateway on this route table.
+  NatEipA:
+    Type: AWS::EC2::EIP
+    Condition: NatGateways
+    DependsOn: AttachGateway
+    Properties:
+      Domain: vpc
+      Tags:
+        - Key: Name
+          Value: !Sub 'red-rover-${ClientId}-${EnvironmentId}-nat-a'
+  NatEipB:
+    Type: AWS::EC2::EIP
+    Condition: NatGateways
+    DependsOn: AttachGateway
+    Properties:
+      Domain: vpc
+      Tags:
+        - Key: Name
+          Value: !Sub 'red-rover-${ClientId}-${EnvironmentId}-nat-b'
+  NatGatewayA:
+    Type: AWS::EC2::NatGateway
+    Condition: NatGateways
+    DependsOn: AttachGateway
+    Properties:
+      AllocationId: !GetAtt NatEipA.AllocationId
+      SubnetId: !Ref PublicEdgeA
+      ConnectivityType: public
+      Tags:
+        - Key: Name
+          Value: !Sub 'red-rover-${ClientId}-${EnvironmentId}-nat-a'
+  NatGatewayB:
+    Type: AWS::EC2::NatGateway
+    Condition: NatGateways
+    DependsOn: AttachGateway
+    Properties:
+      AllocationId: !GetAtt NatEipB.AllocationId
+      SubnetId: !Ref PublicEdgeB
+      ConnectivityType: public
+      Tags:
+        - Key: Name
+          Value: !Sub 'red-rover-${ClientId}-${EnvironmentId}-nat-b'
+  ApplicationDefaultRouteA:
+    Type: AWS::EC2::Route
+    Condition: NatGateways
+    Properties:
+      RouteTableId: !Ref WorkloadRoutes
+      DestinationCidrBlock: 0.0.0.0/0
+      NatGatewayId: !Ref NatGatewayA
+  ApplicationDefaultRouteB:
+    Type: AWS::EC2::Route
+    Condition: NatGateways
+    Properties:
+      RouteTableId: !Ref WorkloadRoutesB
+      DestinationCidrBlock: 0.0.0.0/0
+      NatGatewayId: !Ref NatGatewayB
+
+  # /16 → eight /20s: application, endpoint, data, edge (A/B each)
+  WorkloadA:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      AvailabilityZone: !Ref ZoneA
+      CidrBlock: !Select [0, !Cidr [!Ref VpcCidr, 8, 12]]
+      MapPublicIpOnLaunch: false
+      Tags:
+        - Key: Name
+          Value: !Sub 'red-rover-${ClientId}-${EnvironmentId}-application-a'
+        - Key: Tier
+          Value: application
+        - Key: kubernetes.io/role/internal-elb
+          Value: '1'
+        - Key: !Sub 'kubernetes.io/cluster/red-rover-${ClientId}-${EnvironmentId}'
+          Value: shared
+  WorkloadAAssoc:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref WorkloadA
+      RouteTableId: !Ref WorkloadRoutes
+  WorkloadB:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      AvailabilityZone: !Ref ZoneB
+      CidrBlock: !Select [1, !Cidr [!Ref VpcCidr, 8, 12]]
+      MapPublicIpOnLaunch: false
+      Tags:
+        - Key: Name
+          Value: !Sub 'red-rover-${ClientId}-${EnvironmentId}-application-b'
+        - Key: Tier
+          Value: application
+        - Key: kubernetes.io/role/internal-elb
+          Value: '1'
+        - Key: !Sub 'kubernetes.io/cluster/red-rover-${ClientId}-${EnvironmentId}'
+          Value: shared
+  WorkloadBAssoc:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref WorkloadB
+      RouteTableId: !Ref WorkloadRoutesB
+
+  EndpointA:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      AvailabilityZone: !Ref ZoneA
+      CidrBlock: !Select [2, !Cidr [!Ref VpcCidr, 8, 12]]
+      MapPublicIpOnLaunch: false
+      Tags:
+        - Key: Name
+          Value: !Sub 'red-rover-${ClientId}-${EnvironmentId}-endpoint-a'
+        - Key: Tier
+          Value: endpoint
+  EndpointAAssoc:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref EndpointA
+      RouteTableId: !Ref EndpointRoutes
+  EndpointB:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      AvailabilityZone: !Ref ZoneB
+      CidrBlock: !Select [3, !Cidr [!Ref VpcCidr, 8, 12]]
+      MapPublicIpOnLaunch: false
+      Tags:
+        - Key: Name
+          Value: !Sub 'red-rover-${ClientId}-${EnvironmentId}-endpoint-b'
+        - Key: Tier
+          Value: endpoint
+  EndpointBAssoc:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref EndpointB
+      RouteTableId: !Ref EndpointRoutes
+
+  DataA:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      AvailabilityZone: !Ref ZoneA
+      CidrBlock: !Select [4, !Cidr [!Ref VpcCidr, 8, 12]]
+      MapPublicIpOnLaunch: false
+      Tags:
+        - Key: Name
+          Value: !Sub 'red-rover-${ClientId}-${EnvironmentId}-data-a'
+        - Key: Tier
+          Value: data
+        - Key: !Sub 'kubernetes.io/cluster/red-rover-${ClientId}-${EnvironmentId}'
+          Value: shared
+  DataAAssoc:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref DataA
+      RouteTableId: !Ref DataRoutes
+  DataB:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      AvailabilityZone: !Ref ZoneB
+      CidrBlock: !Select [5, !Cidr [!Ref VpcCidr, 8, 12]]
+      MapPublicIpOnLaunch: false
+      Tags:
+        - Key: Name
+          Value: !Sub 'red-rover-${ClientId}-${EnvironmentId}-data-b'
+        - Key: Tier
+          Value: data
+        - Key: !Sub 'kubernetes.io/cluster/red-rover-${ClientId}-${EnvironmentId}'
+          Value: shared
+  DataBAssoc:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref DataB
+      RouteTableId: !Ref DataRoutes
+
+  PublicEdgeA:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      AvailabilityZone: !Ref ZoneA
+      CidrBlock: !Select [6, !Cidr [!Ref VpcCidr, 8, 12]]
+      MapPublicIpOnLaunch: false
+      Tags:
+        - Key: Name
+          Value: !Sub 'red-rover-${ClientId}-${EnvironmentId}-public-edge-a'
+        - Key: Tier
+          Value: public-edge
+        - !If
+          - PublicEdge
+          - Key: kubernetes.io/role/elb
+            Value: '1'
+          - !Ref AWS::NoValue
+        - !If
+          - PublicEdge
+          - Key: !Sub 'kubernetes.io/cluster/red-rover-${ClientId}-${EnvironmentId}'
+            Value: shared
+          - !Ref AWS::NoValue
+  PublicEdgeAAssoc:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref PublicEdgeA
+      RouteTableId: !Ref PublicEdgeRoutes
+  PublicEdgeB:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      AvailabilityZone: !Ref ZoneB
+      CidrBlock: !Select [7, !Cidr [!Ref VpcCidr, 8, 12]]
+      MapPublicIpOnLaunch: false
+      Tags:
+        - Key: Name
+          Value: !Sub 'red-rover-${ClientId}-${EnvironmentId}-public-edge-b'
+        - Key: Tier
+          Value: public-edge
+        - !If
+          - PublicEdge
+          - Key: kubernetes.io/role/elb
+            Value: '1'
+          - !Ref AWS::NoValue
+        - !If
+          - PublicEdge
+          - Key: !Sub 'kubernetes.io/cluster/red-rover-${ClientId}-${EnvironmentId}'
+            Value: shared
+          - !Ref AWS::NoValue
+  PublicEdgeBAssoc:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref PublicEdgeB
+      RouteTableId: !Ref PublicEdgeRoutes
+
+  EndpointGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Red Rover interface VPC endpoints
+      VpcId: !Ref Vpc
+      SecurityGroupEgress:
+        - IpProtocol: tcp
+          FromPort: 1
+          ToPort: 1
+          CidrIp: 127.0.0.1/32
+      Tags:
+        - Key: Name
+          Value: !Sub 'red-rover-${ClientId}-${EnvironmentId}-endpoint'
+  ClientGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Red Rover workload clients of VPC endpoints
+      VpcId: !Ref Vpc
+      SecurityGroupEgress:
+        - IpProtocol: tcp
+          FromPort: 443
+          ToPort: 443
+          DestinationSecurityGroupId: !Ref EndpointGroup
+        - IpProtocol: tcp
+          FromPort: 443
+          ToPort: 443
+          DestinationPrefixListId: !Ref S3PrefixListId
+      Tags:
+        - Key: Name
+          Value: !Sub 'red-rover-${ClientId}-${EnvironmentId}-endpoint-client'
+  DataGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Red Rover data tier. ClickHouse and the graph runtime. No edge or internet ingress.
+      VpcId: !Ref Vpc
+      SecurityGroupEgress:
+        - IpProtocol: tcp
+          FromPort: 443
+          ToPort: 443
+          DestinationSecurityGroupId: !Ref EndpointGroup
+          Description: Data nodes to interface endpoints
+        - IpProtocol: tcp
+          FromPort: 443
+          ToPort: 443
+          DestinationPrefixListId: !Ref S3PrefixListId
+          Description: Data nodes to S3 via the gateway endpoint
+      Tags:
+        - Key: Name
+          Value: !Sub 'red-rover-${ClientId}-${EnvironmentId}-data'
+  # Application APIs reach ClickHouse. The graph engine is scheduled on this group and reads the same store.
+  DataFromApplicationHttp:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId: !Ref DataGroup
+      SourceSecurityGroupId: !Ref ClientGroup
+      IpProtocol: tcp
+      FromPort: 8123
+      ToPort: 8123
+      Description: Application group to ClickHouse HTTP
+  DataFromApplicationHttps:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId: !Ref DataGroup
+      SourceSecurityGroupId: !Ref ClientGroup
+      IpProtocol: tcp
+      FromPort: 8443
+      ToPort: 8443
+      Description: Application group to ClickHouse HTTPS
+  DataFromApplicationNative:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId: !Ref DataGroup
+      SourceSecurityGroupId: !Ref ClientGroup
+      IpProtocol: tcp
+      FromPort: 9000
+      ToPort: 9000
+      Description: Application group to ClickHouse native
+  ApplicationToDataHttp:
+    Type: AWS::EC2::SecurityGroupEgress
+    Properties:
+      GroupId: !Ref ClientGroup
+      DestinationSecurityGroupId: !Ref DataGroup
+      IpProtocol: tcp
+      FromPort: 8123
+      ToPort: 8123
+      Description: Application group to ClickHouse HTTP
+  ApplicationToDataHttps:
+    Type: AWS::EC2::SecurityGroupEgress
+    Properties:
+      GroupId: !Ref ClientGroup
+      DestinationSecurityGroupId: !Ref DataGroup
+      IpProtocol: tcp
+      FromPort: 8443
+      ToPort: 8443
+      Description: Application group to ClickHouse HTTPS
+  ApplicationToDataNative:
+    Type: AWS::EC2::SecurityGroupEgress
+    Properties:
+      GroupId: !Ref ClientGroup
+      DestinationSecurityGroupId: !Ref DataGroup
+      IpProtocol: tcp
+      FromPort: 9000
+      ToPort: 9000
+      Description: Application group to ClickHouse native
+  DataReplicationNative:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId: !Ref DataGroup
+      SourceSecurityGroupId: !Ref DataGroup
+      IpProtocol: tcp
+      FromPort: 9000
+      ToPort: 9000
+      Description: ClickHouse native between data nodes
+  DataReplicationInterserver:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId: !Ref DataGroup
+      SourceSecurityGroupId: !Ref DataGroup
+      IpProtocol: tcp
+      FromPort: 9009
+      ToPort: 9009
+      Description: ClickHouse interserver replication
+  DataReplicationEgressNative:
+    Type: AWS::EC2::SecurityGroupEgress
+    Properties:
+      GroupId: !Ref DataGroup
+      DestinationSecurityGroupId: !Ref DataGroup
+      IpProtocol: tcp
+      FromPort: 9000
+      ToPort: 9000
+      Description: ClickHouse native between data nodes
+  DataReplicationEgressInterserver:
+    Type: AWS::EC2::SecurityGroupEgress
+    Properties:
+      GroupId: !Ref DataGroup
+      DestinationSecurityGroupId: !Ref DataGroup
+      IpProtocol: tcp
+      FromPort: 9009
+      ToPort: 9009
+      Description: ClickHouse interserver replication
+  # External listener. Internet ingress exists only when this VPC has a public gateway.
+  # Egress is the workload group, not a CIDR. The EKS stack adds the node security group.
+  EdgeGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Red Rover external load balancer
+      VpcId: !Ref Vpc
+      SecurityGroupEgress:
+        - IpProtocol: tcp
+          FromPort: !Ref WorkloadPort
+          ToPort: !Ref WorkloadPort
+          DestinationSecurityGroupId: !Ref ClientGroup
+          Description: External load balancer to workload group
+      Tags:
+        - Key: Name
+          Value: !Sub 'red-rover-${ClientId}-${EnvironmentId}-edge'
+  EdgeFromInternet:
+    Type: AWS::EC2::SecurityGroupIngress
+    Condition: PublicEdge
+    Properties:
+      GroupId: !Ref EdgeGroup
+      CidrIp: 0.0.0.0/0
+      IpProtocol: tcp
+      FromPort: 443
+      ToPort: 443
+      Description: Internet clients to the external load balancer
+  # Internal listener. Sources are workload groups and, when set, the hybrid prefix.
+  # No internet CIDR on this group.
+  InternalEdgeGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Red Rover internal load balancer
+      VpcId: !Ref Vpc
+      SecurityGroupEgress:
+        - IpProtocol: tcp
+          FromPort: !Ref WorkloadPort
+          ToPort: !Ref WorkloadPort
+          DestinationSecurityGroupId: !Ref ClientGroup
+          Description: Internal load balancer to workload group
+      Tags:
+        - Key: Name
+          Value: !Sub 'red-rover-${ClientId}-${EnvironmentId}-internal-edge'
+  InternalEdgeFromWorkloads:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId: !Ref InternalEdgeGroup
+      SourceSecurityGroupId: !Ref ClientGroup
+      IpProtocol: tcp
+      FromPort: 443
+      ToPort: 443
+      Description: Workloads in this VPC to the internal load balancer
+  InternalEdgeFromHybrid:
+    Type: AWS::EC2::SecurityGroupIngress
+    Condition: HasHybridCidr
+    Properties:
+      GroupId: !Ref InternalEdgeGroup
+      CidrIp: !Ref HybridClientCidr
+      IpProtocol: tcp
+      FromPort: 443
+      ToPort: 443
+      Description: VPN or Direct Connect clients to the internal load balancer
+  InternalEdgeFromPeer:
+    Type: AWS::EC2::SecurityGroupIngress
+    Condition: Peer
+    DependsOn: VpcPeering
+    Properties:
+      GroupId: !Ref InternalEdgeGroup
+      SourceSecurityGroupId: !Ref PeerWorkloadGroupId
+      IpProtocol: tcp
+      FromPort: 443
+      ToPort: 443
+      Description: Peered workload group to the internal load balancer
+  WorkloadFromEdge:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId: !Ref ClientGroup
+      SourceSecurityGroupId: !Ref EdgeGroup
+      IpProtocol: tcp
+      FromPort: !Ref WorkloadPort
+      ToPort: !Ref WorkloadPort
+      Description: External load balancer to workloads
+  WorkloadFromInternalEdge:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId: !Ref ClientGroup
+      SourceSecurityGroupId: !Ref InternalEdgeGroup
+      IpProtocol: tcp
+      FromPort: !Ref WorkloadPort
+      ToPort: !Ref WorkloadPort
+      Description: Internal load balancer to workloads
+  WorkloadFromPeer:
+    Type: AWS::EC2::SecurityGroupIngress
+    Condition: Peer
+    DependsOn: VpcPeering
+    Properties:
+      GroupId: !Ref ClientGroup
+      SourceSecurityGroupId: !Ref PeerWorkloadGroupId
+      IpProtocol: tcp
+      FromPort: !Ref WorkloadPort
+      ToPort: !Ref WorkloadPort
+      Description: Peered workload group to this workload group
+  PeerFromWorkload:
+    Type: AWS::EC2::SecurityGroupIngress
+    Condition: Peer
+    DependsOn: VpcPeering
+    Properties:
+      GroupId: !Ref PeerWorkloadGroupId
+      SourceSecurityGroupId: !Ref ClientGroup
+      IpProtocol: tcp
+      FromPort: !Ref WorkloadPort
+      ToPort: !Ref WorkloadPort
+      Description: This workload group to the peered workload group
+  WorkloadToPeer:
+    Type: AWS::EC2::SecurityGroupEgress
+    Condition: Peer
+    DependsOn: VpcPeering
+    Properties:
+      GroupId: !Ref ClientGroup
+      DestinationSecurityGroupId: !Ref PeerWorkloadGroupId
+      IpProtocol: tcp
+      FromPort: !Ref WorkloadPort
+      ToPort: !Ref WorkloadPort
+      Description: Workloads to the peered workload group
+  WorkloadToHybrid:
+    Type: AWS::EC2::SecurityGroupEgress
+    Condition: HasHybridCidr
+    Properties:
+      GroupId: !Ref ClientGroup
+      CidrIp: !Ref HybridClientCidr
+      IpProtocol: tcp
+      FromPort: !Ref WorkloadPort
+      ToPort: !Ref WorkloadPort
+      Description: Workloads to the VPN or Direct Connect client prefix
+  EndpointTls:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId: !Ref EndpointGroup
+      SourceSecurityGroupId: !Ref ClientGroup
+      IpProtocol: tcp
+      FromPort: 443
+      ToPort: 443
+  EndpointTlsFromData:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId: !Ref EndpointGroup
+      SourceSecurityGroupId: !Ref DataGroup
+      IpProtocol: tcp
+      FromPort: 443
+      ToPort: 443
+      Description: Data nodes to interface endpoints
+
+  S3Gateway:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId: !Ref Vpc
+      VpcEndpointType: Gateway
+      ServiceName: !Sub 'com.amazonaws.${AWS::Region}.s3'
+      RouteTableIds:
+        - !Ref WorkloadRoutes
+        - !Ref WorkloadRoutesB
+        - !Ref DataRoutes
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          # Account ceiling. The environment and design-assets bucket policies
+          # deny object APIs that do not arrive on this gateway. Resource is
+          # not pinned to those bucket names because the buckets are created
+          # with generated names in a later stack.
+          - Sid: AccountData
+            Effect: Allow
+            Principal: '*'
+            Action:
+              - s3:GetObject
+              - s3:PutObject
+              - s3:DeleteObject
+              - s3:GetObjectVersion
+              - s3:ListBucket
+              - s3:ListBucketVersions
+              - s3:GetBucketLocation
+              - s3:AbortMultipartUpload
+              - s3:ListMultipartUploadParts
+            Resource: '*'
+            Condition:
+              StringEquals:
+                aws:PrincipalAccount: !Ref AWS::AccountId
+          - Sid: EcrImageLayers
+            Effect: Allow
+            Principal: '*'
+            Action: s3:GetObject
+            Resource: !Sub 'arn:${AWS::Partition}:s3:::prod-${AWS::Region}-starport-layer-bucket/*'
+            Condition:
+              StringEquals:
+                aws:PrincipalAccount: !Ref AWS::AccountId
+
+  SecretsEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId: !Ref Vpc
+      VpcEndpointType: Interface
+      ServiceName: !Sub 'com.amazonaws.${AWS::Region}.secretsmanager'
+      PrivateDnsEnabled: true
+      SubnetIds: [!Ref EndpointA, !Ref EndpointB]
+      SecurityGroupIds: [!Ref EndpointGroup]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: '*'
+            Action:
+              - secretsmanager:GetSecretValue
+              - secretsmanager:DescribeSecret
+            Resource: '*'
+            Condition:
+              StringEquals:
+                aws:PrincipalAccount: !Ref AWS::AccountId
+
+  # PrivateLink for EKS pulls, Pod Identity, CSI, and AWS Load Balancer Controller
+  EcrApiEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId: !Ref Vpc
+      VpcEndpointType: Interface
+      ServiceName: !Sub 'com.amazonaws.${AWS::Region}.ecr.api'
+      PrivateDnsEnabled: true
+      SubnetIds: [!Ref EndpointA, !Ref EndpointB]
+      SecurityGroupIds: [!Ref EndpointGroup]
+  EcrDkrEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId: !Ref Vpc
+      VpcEndpointType: Interface
+      ServiceName: !Sub 'com.amazonaws.${AWS::Region}.ecr.dkr'
+      PrivateDnsEnabled: true
+      SubnetIds: [!Ref EndpointA, !Ref EndpointB]
+      SecurityGroupIds: [!Ref EndpointGroup]
+  EksEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId: !Ref Vpc
+      VpcEndpointType: Interface
+      ServiceName: !Sub 'com.amazonaws.${AWS::Region}.eks'
+      PrivateDnsEnabled: true
+      SubnetIds: [!Ref EndpointA, !Ref EndpointB]
+      SecurityGroupIds: [!Ref EndpointGroup]
+  EksAuthEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId: !Ref Vpc
+      VpcEndpointType: Interface
+      ServiceName: !Sub 'com.amazonaws.${AWS::Region}.eks-auth'
+      PrivateDnsEnabled: true
+      SubnetIds: [!Ref EndpointA, !Ref EndpointB]
+      SecurityGroupIds: [!Ref EndpointGroup]
+  Ec2Endpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId: !Ref Vpc
+      VpcEndpointType: Interface
+      ServiceName: !Sub 'com.amazonaws.${AWS::Region}.ec2'
+      PrivateDnsEnabled: true
+      SubnetIds: [!Ref EndpointA, !Ref EndpointB]
+      SecurityGroupIds: [!Ref EndpointGroup]
+  StsEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId: !Ref Vpc
+      VpcEndpointType: Interface
+      ServiceName: !Sub 'com.amazonaws.${AWS::Region}.sts'
+      PrivateDnsEnabled: true
+      SubnetIds: [!Ref EndpointA, !Ref EndpointB]
+      SecurityGroupIds: [!Ref EndpointGroup]
+  ElasticLoadBalancingEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId: !Ref Vpc
+      VpcEndpointType: Interface
+      ServiceName: !Sub 'com.amazonaws.${AWS::Region}.elasticloadbalancing'
+      PrivateDnsEnabled: true
+      SubnetIds: [!Ref EndpointA, !Ref EndpointB]
+      SecurityGroupIds: [!Ref EndpointGroup]
+  # SSE-KMS on the object stores has no public path from a workload subnet.
+  KmsEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId: !Ref Vpc
+      VpcEndpointType: Interface
+      ServiceName: !Sub 'com.amazonaws.${AWS::Region}.kms'
+      PrivateDnsEnabled: true
+      SubnetIds: [!Ref EndpointA, !Ref EndpointB]
+      SecurityGroupIds: [!Ref EndpointGroup]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: '*'
+            Action:
+              - kms:Decrypt
+              - kms:GenerateDataKey
+              - kms:GenerateDataKeyWithoutPlaintext
+              - kms:DescribeKey
+            Resource: '*'
+            Condition:
+              StringEquals:
+                aws:PrincipalAccount: !Ref AWS::AccountId
+  LogsEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId: !Ref Vpc
+      VpcEndpointType: Interface
+      ServiceName: !Sub 'com.amazonaws.${AWS::Region}.logs'
+      PrivateDnsEnabled: true
+      SubnetIds: [!Ref EndpointA, !Ref EndpointB]
+      SecurityGroupIds: [!Ref EndpointGroup]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: '*'
+            Action:
+              - logs:CreateLogGroup
+              - logs:CreateLogStream
+              - logs:PutLogEvents
+              - logs:DescribeLogStreams
+              - logs:DescribeLogGroups
+            Resource: '*'
+            Condition:
+              StringEquals:
+                aws:PrincipalAccount: !Ref AWS::AccountId
+  # Session Manager and Parameter Store. No SSH, and no public path to the nodes.
+  SsmEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId: !Ref Vpc
+      VpcEndpointType: Interface
+      ServiceName: !Sub 'com.amazonaws.${AWS::Region}.ssm'
+      PrivateDnsEnabled: true
+      SubnetIds: [!Ref EndpointA, !Ref EndpointB]
+      SecurityGroupIds: [!Ref EndpointGroup]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: SessionManagerAndParameters
+            Effect: Allow
+            Principal: '*'
+            Action:
+              - ssm:DescribeAssociation
+              - ssm:GetDeployablePatchSnapshotForInstance
+              - ssm:GetDocument
+              - ssm:DescribeDocument
+              - ssm:GetManifest
+              - ssm:GetParameter
+              - ssm:GetParameters
+              - ssm:GetParametersByPath
+              - ssm:ListAssociations
+              - ssm:ListInstanceAssociations
+              - ssm:PutInventory
+              - ssm:PutComplianceItems
+              - ssm:PutConfigurePackageResult
+              - ssm:UpdateAssociationStatus
+              - ssm:UpdateInstanceAssociationStatus
+              - ssm:UpdateInstanceInformation
+            Resource: '*'
+            Condition:
+              StringEquals:
+                aws:PrincipalAccount: !Ref AWS::AccountId
+  SsmMessagesEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId: !Ref Vpc
+      VpcEndpointType: Interface
+      ServiceName: !Sub 'com.amazonaws.${AWS::Region}.ssmmessages'
+      PrivateDnsEnabled: true
+      SubnetIds: [!Ref EndpointA, !Ref EndpointB]
+      SecurityGroupIds: [!Ref EndpointGroup]
+  Ec2MessagesEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId: !Ref Vpc
+      VpcEndpointType: Interface
+      ServiceName: !Sub 'com.amazonaws.${AWS::Region}.ec2messages'
+      PrivateDnsEnabled: true
+      SubnetIds: [!Ref EndpointA, !Ref EndpointB]
+      SecurityGroupIds: [!Ref EndpointGroup]
+  # Model ids are enforced on the gateway role, not here, so a model change
+  # does not update the VPC. This policy only decides who may call.
+  BedrockRuntimeEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Condition: Bedrock
+    Properties:
+      VpcId: !Ref Vpc
+      VpcEndpointType: Interface
+      ServiceName: !If
+        - FipsEndpoints
+        - !Sub 'com.amazonaws.${AWS::Region}.bedrock-runtime-fips'
+        - !Sub 'com.amazonaws.${AWS::Region}.bedrock-runtime'
+      PrivateDnsEnabled: true
+      SubnetIds: [!Ref EndpointA, !Ref EndpointB]
+      SecurityGroupIds: [!Ref EndpointGroup]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: GatewayInvoke
+            Effect: Allow
+            Principal:
+              AWS: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:role/RedRoverBedrockGateway-${ClientId}-${EnvironmentId}'
+            Action:
+              - bedrock:InvokeModel
+              - bedrock:InvokeModelWithResponseStream
+              - bedrock:ApplyGuardrail
+            Resource: '*'
+  BedrockControlEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Condition: Bedrock
+    Properties:
+      VpcId: !Ref Vpc
+      VpcEndpointType: Interface
+      ServiceName: !If
+        - FipsEndpoints
+        - !Sub 'com.amazonaws.${AWS::Region}.bedrock-fips'
+        - !Sub 'com.amazonaws.${AWS::Region}.bedrock'
+      PrivateDnsEnabled: true
+      SubnetIds: [!Ref EndpointA, !Ref EndpointB]
+      SecurityGroupIds: [!Ref EndpointGroup]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: GatewayRead
+            Effect: Allow
+            Principal:
+              AWS: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:role/RedRoverBedrockGateway-${ClientId}-${EnvironmentId}'
+            Action:
+              - bedrock:GetInferenceProfile
+              - bedrock:ListInferenceProfiles
+              - bedrock:GetFoundationModel
+              - bedrock:GetGuardrail
+            Resource: '*'
+
+  # One virtual private gateway serves Site-to-Site VPN and Direct Connect together.
+  # Peering cannot carry this gateway into another VPC. Each network that needs it attaches its own.
+  VirtualPrivateGateway:
+    Type: AWS::EC2::VPNGateway
+    Condition: HasVirtualGateway
+    Properties:
+      Type: ipsec.1
+      AmazonSideAsn: !Ref VpnGatewayAsn
+      Tags:
+        - Key: Name
+          Value: !If
+            - HasNetworkName
+            - !Sub 'red-rover-${ClientId}-${EnvironmentId}-${NetworkName}-vgw'
+            - !Sub 'red-rover-${ClientId}-${EnvironmentId}-vgw'
+        - Key: red-rover:clientId
+          Value: !Ref ClientId
+  AttachVirtualGateway:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Condition: HasVirtualGateway
+    Properties:
+      VpcId: !Ref Vpc
+      VpnGatewayId: !Ref VirtualPrivateGateway
+  WorkloadGatewayPropagation:
+    Type: AWS::EC2::VPNGatewayRoutePropagation
+    Condition: HasVirtualGateway
+    DependsOn: AttachVirtualGateway
+    Properties:
+      RouteTableIds:
+        - !Ref WorkloadRoutes
+        - !Ref WorkloadRoutesB
+      VpnGatewayId: !Ref VirtualPrivateGateway
+  CustomerGateway:
+    Type: AWS::EC2::CustomerGateway
+    Condition: HasVpn
+    Properties:
+      Type: ipsec.1
+      BgpAsn: !Ref CustomerGatewayBgpAsn
+      IpAddress: !Ref CustomerGatewayIp
+      Tags:
+        - Key: Name
+          Value: !If
+            - HasNetworkName
+            - !Sub 'red-rover-${ClientId}-${EnvironmentId}-${NetworkName}-cgw'
+            - !Sub 'red-rover-${ClientId}-${EnvironmentId}-cgw'
+        - Key: red-rover:clientId
+          Value: !Ref ClientId
+  VpnLogGroup:
+    Type: AWS::Logs::LogGroup
+    Condition: HasVpn
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      LogGroupName: !If
+        - HasNetworkName
+        - !Sub '/red-rover/${ClientId}/${EnvironmentId}/${NetworkName}/vpn'
+        - !Sub '/red-rover/${ClientId}/${EnvironmentId}/vpn'
+      RetentionInDays: 90
+  VpnConnection:
+    Type: AWS::EC2::VPNConnection
+    Condition: HasVpn
+    DependsOn: AttachVirtualGateway
+    Properties:
+      Type: ipsec.1
+      StaticRoutesOnly: !If [VpnStatic, true, false]
+      CustomerGatewayId: !Ref CustomerGateway
+      VpnGatewayId: !Ref VirtualPrivateGateway
+      VpnTunnelOptionsSpecifications:
+        - IKEVersions:
+            - Value: ikev2
+          Phase1EncryptionAlgorithms:
+            - Value: AES256
+          Phase2EncryptionAlgorithms:
+            - Value: AES256
+          Phase1IntegrityAlgorithms:
+            - Value: SHA2-256
+          Phase2IntegrityAlgorithms:
+            - Value: SHA2-256
+          Phase1DHGroupNumbers:
+            - Value: 20
+          Phase2DHGroupNumbers:
+            - Value: 20
+          Phase1LifetimeSeconds: 28800
+          Phase2LifetimeSeconds: 3600
+          StartupAction: start
+          DPDTimeoutAction: restart
+          DPDTimeoutSeconds: 30
+          ReplayWindowSize: 1024
+          LogOptions:
+            CloudwatchLogOptions:
+              LogEnabled: true
+              LogGroupArn: !Sub '${VpnLogGroup.Arn}:*'
+              LogOutputFormat: json
+        - IKEVersions:
+            - Value: ikev2
+          Phase1EncryptionAlgorithms:
+            - Value: AES256
+          Phase2EncryptionAlgorithms:
+            - Value: AES256
+          Phase1IntegrityAlgorithms:
+            - Value: SHA2-256
+          Phase2IntegrityAlgorithms:
+            - Value: SHA2-256
+          Phase1DHGroupNumbers:
+            - Value: 20
+          Phase2DHGroupNumbers:
+            - Value: 20
+          Phase1LifetimeSeconds: 28800
+          Phase2LifetimeSeconds: 3600
+          StartupAction: start
+          DPDTimeoutAction: restart
+          DPDTimeoutSeconds: 30
+          ReplayWindowSize: 1024
+          LogOptions:
+            CloudwatchLogOptions:
+              LogEnabled: true
+              LogGroupArn: !Sub '${VpnLogGroup.Arn}:*'
+              LogOutputFormat: json
+      Tags:
+        - Key: Name
+          Value: !If
+            - HasNetworkName
+            - !Sub 'red-rover-${ClientId}-${EnvironmentId}-${NetworkName}-vpn'
+            - !Sub 'red-rover-${ClientId}-${EnvironmentId}-vpn'
+        - Key: red-rover:clientId
+          Value: !Ref ClientId
+  VpnRoute:
+    Type: AWS::EC2::VPNConnectionRoute
+    Condition: VpnStatic
+    Properties:
+      VpnConnectionId: !Ref VpnConnection
+      DestinationCidrBlock: !Ref VpnDestinationCidr
+  VpnRouteExtra:
+    Type: AWS::EC2::VPNConnectionRoute
+    Condition: VpnStaticExtra
+    Properties:
+      VpnConnectionId: !Ref VpnConnection
+      DestinationCidrBlock: !Ref VpnDestinationCidrExtra
+  DirectConnectAssociation:
+    Type: AWS::DirectConnect::DirectConnectGatewayAssociation
+    Condition: HasDirectConnect
+    DependsOn: AttachVirtualGateway
+    Properties:
+      DirectConnectGatewayId: !Ref DirectConnectGatewayId
+      AssociatedGatewayId: !Ref VirtualPrivateGateway
+      AllowedPrefixesToDirectConnectGateway:
+        - !Ref VpcCidr
+      AcceptDirectConnectGatewayAssociationProposalRoleArn: !If
+        - HasDxAcceptRole
+        - !Ref DirectConnectAcceptRoleArn
+        - !Ref AWS::NoValue
+  ResolverGroup:
+    Type: AWS::EC2::SecurityGroup
+    Condition: HybridDns
+    Properties:
+      GroupDescription: Red Rover inbound Resolver for this environment suffix
+      VpcId: !Ref Vpc
+      SecurityGroupIngress:
+        - IpProtocol: udp
+          FromPort: 53
+          ToPort: 53
+          CidrIp: !Ref HybridClientCidr
+          Description: Hybrid clients to inbound Resolver
+        - IpProtocol: tcp
+          FromPort: 53
+          ToPort: 53
+          CidrIp: !Ref HybridClientCidr
+          Description: Hybrid clients to inbound Resolver
+      SecurityGroupEgress:
+        - IpProtocol: tcp
+          FromPort: 1
+          ToPort: 1
+          CidrIp: 127.0.0.1/32
+      Tags:
+        - Key: Name
+          Value: !Sub 'red-rover-${ClientId}-${EnvironmentId}-resolver'
+  ResolverEndpoint:
+    Type: AWS::Route53Resolver::ResolverEndpoint
+    Condition: HybridDns
+    Properties:
+      Direction: INBOUND
+      SecurityGroupIds:
+        - !Ref ResolverGroup
+      IpAddresses:
+        - SubnetId: !Ref EndpointA
+        - SubnetId: !Ref EndpointB
+      Tags:
+        - Key: Name
+          Value: !Sub 'red-rover-${ClientId}-${EnvironmentId}-resolver'
+        - Key: red-rover:clientId
+          Value: !Ref ClientId
+  # Same-Region peering. Routes are the two VPC CIDRs on the workload tables only.
+  # The peer does not inherit this VPC internet gateway or virtual private gateway.
+  VpcPeering:
+    Type: AWS::EC2::VPCPeeringConnection
+    Condition: Peer
+    Properties:
+      VpcId: !Ref Vpc
+      PeerVpcId: !Ref PeerVpcId
+      Tags:
+        - Key: Name
+          Value: !Sub 'red-rover-${ClientId}-${EnvironmentId}-peer'
+        - Key: red-rover:clientId
+          Value: !Ref ClientId
+  PeerRoute:
+    Type: AWS::EC2::Route
+    Condition: Peer
+    Properties:
+      RouteTableId: !Ref WorkloadRoutes
+      DestinationCidrBlock: !Ref PeerVpcCidr
+      VpcPeeringConnectionId: !Ref VpcPeering
+  PeerRouteB:
+    Type: AWS::EC2::Route
+    Condition: Peer
+    Properties:
+      RouteTableId: !Ref WorkloadRoutesB
+      DestinationCidrBlock: !Ref PeerVpcCidr
+      VpcPeeringConnectionId: !Ref VpcPeering
+  PeerReturnRoute:
+    Type: AWS::EC2::Route
+    Condition: Peer
+    Properties:
+      RouteTableId: !Ref PeerWorkloadRouteTableId
+      DestinationCidrBlock: !Ref VpcCidr
+      VpcPeeringConnectionId: !Ref VpcPeering
+  PeerReturnRouteB:
+    Type: AWS::EC2::Route
+    Condition: PeerRouteTableB
+    Properties:
+      RouteTableId: !Ref PeerWorkloadRouteTableIdB
+      DestinationCidrBlock: !Ref VpcCidr
+      VpcPeeringConnectionId: !Ref VpcPeering
+
+Outputs:
+  ClientId:
+    Value: !Ref ClientId
+  EnvironmentId:
+    Value: !Ref EnvironmentId
+  ExposureMode:
+    Value: !Ref ExposureMode
+  EnableNat:
+    Value: !Ref EnableNat
+  NetworkName:
+    Value: !Ref NetworkName
+  WorkloadPort:
+    Value: !Ref WorkloadPort
+  VpcId:
+    Value: !Ref Vpc
+  VpcCidr:
+    Value: !Ref VpcCidr
+  WorkloadRouteTableId:
+    Value: !Ref WorkloadRoutes
+  WorkloadRouteTableIdB:
+    Value: !Ref WorkloadRoutesB
+  DataRouteTableId:
+    Value: !Ref DataRoutes
+  WorkloadSubnetIds:
+    Value: !Join [',', [!Ref WorkloadA, !Ref WorkloadB]]
+  EndpointSubnetIds:
+    Value: !Join [',', [!Ref EndpointA, !Ref EndpointB]]
+  DataSubnetIds:
+    Value: !Join [',', [!Ref DataA, !Ref DataB]]
+  PublicEdgeSubnetIds:
+    Value: !Join [',', [!Ref PublicEdgeA, !Ref PublicEdgeB]]
+  EndpointClientGroupId:
+    Value: !Ref ClientGroup
+  EdgeGroupId:
+    Value: !Ref EdgeGroup
+  InternalEdgeGroupId:
+    Value: !Ref InternalEdgeGroup
+  EndpointGroupId:
+    Value: !Ref EndpointGroup
+  DataGroupId:
+    Value: !Ref DataGroup
+  VpnConnectionId:
+    Condition: HasVpn
+    Value: !Ref VpnConnection
+  DirectConnectAssociationId:
+    Condition: HasDirectConnect
+    Value: !GetAtt DirectConnectAssociation.AssociationId
+  ResolverEndpointId:
+    Condition: HybridDns
+    Value: !Ref ResolverEndpoint
+  VpcPeeringConnectionId:
+    Condition: Peer
+    Value: !Ref VpcPeering
+  S3EndpointId:
+    Value: !Ref S3Gateway
+  SecretsEndpointId:
+    Value: !Ref SecretsEndpoint
+  EcrApiEndpointId:
+    Value: !Ref EcrApiEndpoint
+  EcrDkrEndpointId:
+    Value: !Ref EcrDkrEndpoint
+  EksEndpointId:
+    Value: !Ref EksEndpoint
+  EksAuthEndpointId:
+    Value: !Ref EksAuthEndpoint
+  Ec2EndpointId:
+    Value: !Ref Ec2Endpoint
+  StsEndpointId:
+    Value: !Ref StsEndpoint
+  ElasticLoadBalancingEndpointId:
+    Value: !Ref ElasticLoadBalancingEndpoint
+  SsmEndpointId:
+    Value: !Ref SsmEndpoint
+  KmsEndpointId:
+    Value: !Ref KmsEndpoint
+  LogsEndpointId:
+    Value: !Ref LogsEndpoint
+  BedrockRuntimeEndpointId:
+    Condition: Bedrock
+    Value: !Ref BedrockRuntimeEndpoint
+  BedrockControlEndpointId:
+    Condition: Bedrock
+    Value: !Ref BedrockControlEndpoint
+  BedrockFips:
+    Condition: Bedrock
+    Value: !Ref BedrockFips

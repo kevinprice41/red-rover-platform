@@ -1,0 +1,288 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >
+  Pod Identity for the knowledge projector, semantic runtime, and semantic
+  gateway. Namespace knowledge. No access keys.
+Parameters:
+  ClientId:
+    Type: String
+    AllowedPattern: '^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$'
+  EnvironmentId:
+    Type: String
+    AllowedPattern: '^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$'
+  ClusterName:
+    Type: String
+  FoundationDocsBucketArn:
+    Type: String
+  ProductDocumentsBucketArn:
+    Type: String
+  DocumentsKeyArn:
+    Type: String
+  KnowledgeQueueArn:
+    Type: String
+  S3EndpointId:
+    Type: String
+    Default: ''
+Conditions:
+  RequirePrivateS3: !Not [!Equals [!Ref S3EndpointId, '']]
+Resources:
+  ProjectorRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub 'RedRoverKnowledgeProjector-${ClientId}-${EnvironmentId}'
+      Description: Queue consume, document read, and projection write for the knowledge projector.
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: pods.eks.amazonaws.com
+            Action:
+              - sts:AssumeRole
+              - sts:TagSession
+            Condition:
+              StringEquals:
+                aws:RequestTag/kubernetes-namespace: knowledge
+                aws:RequestTag/kubernetes-service-account: projector
+                aws:RequestTag/eks-cluster-name: !Ref ClusterName
+      Policies:
+        - PolicyName: KnowledgeProjector
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: ConsumeChangeQueue
+                Effect: Allow
+                Action:
+                  - sqs:ReceiveMessage
+                  - sqs:DeleteMessage
+                  - sqs:GetQueueAttributes
+                  - sqs:GetQueueUrl
+                  - sqs:ChangeMessageVisibility
+                Resource: !Ref KnowledgeQueueArn
+              - Sid: ListDocumentBuckets
+                Effect: Allow
+                Action:
+                  - s3:ListBucket
+                  - s3:GetBucketLocation
+                Resource:
+                  - !Ref FoundationDocsBucketArn
+                  - !Ref ProductDocumentsBucketArn
+                Condition: !If
+                  - RequirePrivateS3
+                  - StringEquals:
+                      aws:SourceVpce: !Ref S3EndpointId
+                  - !Ref AWS::NoValue
+              - Sid: ReadDocuments
+                Effect: Allow
+                Action:
+                  - s3:GetObject
+                  - s3:GetObjectVersion
+                Resource:
+                  - !Sub '${FoundationDocsBucketArn}/documentation/foundation/*'
+                  - !Sub '${FoundationDocsBucketArn}/documentation/products/*'
+                  - !Sub '${ProductDocumentsBucketArn}/documentation/foundation/*'
+                  - !Sub '${ProductDocumentsBucketArn}/documentation/products/*'
+                Condition: !If
+                  - RequirePrivateS3
+                  - StringEquals:
+                      aws:SourceVpce: !Ref S3EndpointId
+                  - !Ref AWS::NoValue
+              - Sid: WriteProjections
+                Effect: Allow
+                Action:
+                  - s3:GetObject
+                  - s3:GetObjectVersion
+                  - s3:PutObject
+                Resource:
+                  - !Sub '${FoundationDocsBucketArn}/documentation/projections/*'
+                  - !Sub '${ProductDocumentsBucketArn}/documentation/projections/*'
+                Condition: !If
+                  - RequirePrivateS3
+                  - StringEquals:
+                      aws:SourceVpce: !Ref S3EndpointId
+                  - !Ref AWS::NoValue
+              - Sid: UseDocumentsKey
+                Effect: Allow
+                Action:
+                  - kms:Encrypt
+                  - kms:Decrypt
+                  - kms:GenerateDataKey*
+                  - kms:DescribeKey
+                Resource: !Ref DocumentsKeyArn
+                Condition:
+                  StringEquals:
+                    kms:ViaService: !Sub 's3.${AWS::Region}.amazonaws.com'
+      Tags:
+        - Key: red-rover:clientId
+          Value: !Ref ClientId
+        - Key: red-rover:environmentId
+          Value: !Ref EnvironmentId
+
+  RuntimeRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub 'RedRoverKnowledgeRuntime-${ClientId}-${EnvironmentId}'
+      Description: Read documentation projections for the semantic runtime.
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: pods.eks.amazonaws.com
+            Action:
+              - sts:AssumeRole
+              - sts:TagSession
+            Condition:
+              StringEquals:
+                aws:RequestTag/kubernetes-namespace: knowledge
+                aws:RequestTag/kubernetes-service-account: semantic-runtime
+                aws:RequestTag/eks-cluster-name: !Ref ClusterName
+      Policies:
+        - PolicyName: KnowledgeRuntime
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: ListProjectionPrefix
+                Effect: Allow
+                Action:
+                  - s3:ListBucket
+                  - s3:GetBucketLocation
+                Resource:
+                  - !Ref FoundationDocsBucketArn
+                  - !Ref ProductDocumentsBucketArn
+                Condition: !If
+                  - RequirePrivateS3
+                  - StringEquals:
+                      aws:SourceVpce: !Ref S3EndpointId
+                      s3:prefix:
+                        - documentation/projections/
+                        - documentation/projections/*
+                  - StringLike:
+                      s3:prefix:
+                        - documentation/projections/
+                        - documentation/projections/*
+              - Sid: ReadProjections
+                Effect: Allow
+                Action:
+                  - s3:GetObject
+                  - s3:GetObjectVersion
+                Resource:
+                  - !Sub '${FoundationDocsBucketArn}/documentation/projections/*'
+                  - !Sub '${ProductDocumentsBucketArn}/documentation/projections/*'
+                Condition: !If
+                  - RequirePrivateS3
+                  - StringEquals:
+                      aws:SourceVpce: !Ref S3EndpointId
+                  - !Ref AWS::NoValue
+              - Sid: UseDocumentsKey
+                Effect: Allow
+                Action:
+                  - kms:Decrypt
+                  - kms:DescribeKey
+                Resource: !Ref DocumentsKeyArn
+                Condition:
+                  StringEquals:
+                    kms:ViaService: !Sub 's3.${AWS::Region}.amazonaws.com'
+      Tags:
+        - Key: red-rover:clientId
+          Value: !Ref ClientId
+        - Key: red-rover:environmentId
+          Value: !Ref EnvironmentId
+
+  GatewayRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub 'RedRoverKnowledgeGateway-${ClientId}-${EnvironmentId}'
+      Description: Read document prefixes for the semantic gateway. No PutObject.
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: pods.eks.amazonaws.com
+            Action:
+              - sts:AssumeRole
+              - sts:TagSession
+            Condition:
+              StringEquals:
+                aws:RequestTag/kubernetes-namespace: knowledge
+                aws:RequestTag/kubernetes-service-account: semantic-gateway
+                aws:RequestTag/eks-cluster-name: !Ref ClusterName
+      Policies:
+        - PolicyName: KnowledgeGateway
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: ListDocumentBuckets
+                Effect: Allow
+                Action:
+                  - s3:ListBucket
+                  - s3:GetBucketLocation
+                Resource:
+                  - !Ref FoundationDocsBucketArn
+                  - !Ref ProductDocumentsBucketArn
+                Condition: !If
+                  - RequirePrivateS3
+                  - StringEquals:
+                      aws:SourceVpce: !Ref S3EndpointId
+                  - !Ref AWS::NoValue
+              - Sid: ReadDocuments
+                Effect: Allow
+                Action:
+                  - s3:GetObject
+                  - s3:GetObjectVersion
+                Resource:
+                  - !Sub '${FoundationDocsBucketArn}/documentation/foundation/*'
+                  - !Sub '${FoundationDocsBucketArn}/documentation/products/*'
+                  - !Sub '${FoundationDocsBucketArn}/documentation/projections/*'
+                  - !Sub '${ProductDocumentsBucketArn}/documentation/foundation/*'
+                  - !Sub '${ProductDocumentsBucketArn}/documentation/products/*'
+                  - !Sub '${ProductDocumentsBucketArn}/documentation/projections/*'
+                Condition: !If
+                  - RequirePrivateS3
+                  - StringEquals:
+                      aws:SourceVpce: !Ref S3EndpointId
+                  - !Ref AWS::NoValue
+              - Sid: UseDocumentsKey
+                Effect: Allow
+                Action:
+                  - kms:Decrypt
+                  - kms:DescribeKey
+                Resource: !Ref DocumentsKeyArn
+                Condition:
+                  StringEquals:
+                    kms:ViaService: !Sub 's3.${AWS::Region}.amazonaws.com'
+      Tags:
+        - Key: red-rover:clientId
+          Value: !Ref ClientId
+        - Key: red-rover:environmentId
+          Value: !Ref EnvironmentId
+
+  ProjectorAssociation:
+    Type: AWS::EKS::PodIdentityAssociation
+    Properties:
+      ClusterName: !Ref ClusterName
+      Namespace: knowledge
+      ServiceAccount: projector
+      RoleArn: !GetAtt ProjectorRole.Arn
+  RuntimeAssociation:
+    Type: AWS::EKS::PodIdentityAssociation
+    Properties:
+      ClusterName: !Ref ClusterName
+      Namespace: knowledge
+      ServiceAccount: semantic-runtime
+      RoleArn: !GetAtt RuntimeRole.Arn
+  GatewayAssociation:
+    Type: AWS::EKS::PodIdentityAssociation
+    Properties:
+      ClusterName: !Ref ClusterName
+      Namespace: knowledge
+      ServiceAccount: semantic-gateway
+      RoleArn: !GetAtt GatewayRole.Arn
+
+Outputs:
+  ProjectorRoleArn:
+    Value: !GetAtt ProjectorRole.Arn
+  RuntimeRoleArn:
+    Value: !GetAtt RuntimeRole.Arn
+  GatewayRoleArn:
+    Value: !GetAtt GatewayRole.Arn

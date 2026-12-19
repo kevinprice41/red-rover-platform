@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 420" role="img" aria-labelledby="title desc">
+  <title id="title">Edge request path</title>
+  <desc id="desc">DNS, WAF, ALB created later by the load balancer controller, private pods, and Cognito or broker sign-in.</desc>
+  <rect width="1180" height="420" fill="#f4f6f8"/>
+  <text x="40" y="42" font-family="ui-sans-serif, system-ui, sans-serif" font-size="22" font-weight="650" fill="#1b2430">Edge request path</text>
+  <text x="40" y="68" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#5b6775">CloudFormation creates DNS, certificates, identity hooks, and the Web ACL. The load balancer controller creates the ALB after Flux is installed.</text>
+
+  <rect x="40" y="120" width="160" height="88" rx="8" fill="#1f3b57"/>
+  <text x="60" y="156" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="650" fill="#ffffff">Application user</text>
+  <text x="60" y="180" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#d5e4f2">Browser or API client</text>
+
+  <rect x="240" y="120" width="160" height="88" rx="8" fill="#ffffff" stroke="#c5ced6"/>
+  <text x="260" y="156" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="650" fill="#1b2430">Route 53</text>
+  <text x="260" y="180" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">Public or private zone</text>
+
+  <rect x="440" y="120" width="160" height="88" rx="8" fill="#ffffff" stroke="#c5ced6"/>
+  <text x="460" y="156" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="650" fill="#1b2430">WAFv2</text>
+  <text x="460" y="180" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">Public path only</text>
+
+  <rect x="640" y="120" width="180" height="88" rx="8" fill="#eef6f1" stroke="#b7c3ce"/>
+  <text x="660" y="156" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="650" fill="#1b2430">ALB</text>
+  <text x="660" y="180" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">Created by Flux later</text>
+
+  <rect x="860" y="120" width="280" height="88" rx="8" fill="#ffffff" stroke="#c5ced6"/>
+  <text x="880" y="156" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="650" fill="#1b2430">Private workload pods</text>
+  <text x="880" y="180" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">Application node group, no public IPs</text>
+
+  <path d="M200 164 H240" stroke="#5b6775" stroke-width="2"/>
+  <path d="M400 164 H440" stroke="#5b6775" stroke-width="2"/>
+  <path d="M600 164 H640" stroke="#5b6775" stroke-width="2"/>
+  <path d="M820 164 H860" stroke="#5b6775" stroke-width="2"/>
+
+  <rect x="40" y="260" width="340" height="120" rx="8" fill="#ffffff" stroke="#c5ced6"/>
+  <text x="60" y="292" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="650" fill="#1b2430">Application sign-in</text>
+  <text x="60" y="320" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">cognito: user pool, TOTP MFA, PKCE</text>
+  <text x="60" y="340" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">broker: auth hostname and provider list</text>
+  <text x="60" y="360" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">none: no user pool and no broker secret</text>
+
+  <rect x="420" y="260" width="340" height="120" rx="8" fill="#ffffff" stroke="#c5ced6"/>
+  <text x="440" y="292" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="650" fill="#1b2430">Certificate</text>
+  <text x="440" y="320" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">ACM covers app.&lt;domain&gt;</text>
+  <text x="440" y="340" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">auth.&lt;domain&gt; when identity is on</text>
+  <text x="440" y="360" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">Internal-only networks skip the public cert</text>
+
+  <rect x="800" y="260" width="340" height="120" rx="8" fill="#ffffff" stroke="#c5ced6"/>
+  <text x="820" y="292" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="650" fill="#1b2430">Internal path</text>
+  <text x="820" y="320" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">Internal load balancer on application subnets</text>
+  <text x="820" y="340" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">No Web ACL and no public certificate</text>
+  <text x="820" y="360" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">Hybrid clients use hybridClientCidr</text>
+</svg>

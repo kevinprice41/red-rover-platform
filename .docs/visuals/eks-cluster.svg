@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 620" role="img" aria-labelledby="title desc">
+  <title id="title">Private EKS cluster</title>
+  <desc id="desc">Private API, four node groups, add-ons, ECR, and the paths used by Flux, GitHub Actions, and application traffic.</desc>
+  <rect width="1180" height="620" fill="#f4f6f8"/>
+  <text x="40" y="42" font-family="ui-sans-serif, system-ui, sans-serif" font-size="22" font-weight="650" fill="#1b2430">Private EKS cluster</text>
+  <text x="40" y="68" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#5b6775">The Kubernetes API is private. Application HTTPS enters through an ALB. Flux reads GitHub through NAT. AWS APIs stay on endpoints.</text>
+
+  <rect x="40" y="100" width="220" height="80" rx="8" fill="#1f3b57"/>
+  <text x="60" y="132" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="650" fill="#ffffff">Internet</text>
+  <text x="60" y="156" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#d5e4f2">HTTPS to the public ALB</text>
+
+  <rect x="300" y="100" width="220" height="80" rx="8" fill="#24543a"/>
+  <text x="320" y="132" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="650" fill="#ffffff">Private runner</text>
+  <text x="320" y="156" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#d7eadc">Private VPC path to the API</text>
+
+  <rect x="560" y="100" width="220" height="80" rx="8" fill="#24543a"/>
+  <text x="580" y="132" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="650" fill="#ffffff">GitHub Actions</text>
+  <text x="580" y="156" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#d7eadc">OIDC to the image-publisher role</text>
+
+  <rect x="820" y="100" width="320" height="80" rx="8" fill="#ffffff" stroke="#c5ced6"/>
+  <text x="840" y="132" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="650" fill="#1b2430">Cluster name</text>
+  <text x="840" y="156" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">red-rover-&lt;clientId&gt;-&lt;environmentId&gt;</text>
+
+  <rect x="40" y="220" width="1100" height="360" rx="12" fill="#ffffff" stroke="#8aa0b3" stroke-width="2"/>
+  <text x="60" y="252" font-family="ui-sans-serif, system-ui, sans-serif" font-size="15" font-weight="650" fill="#1b2430">Customer environment account</text>
+
+  <rect x="60" y="276" width="250" height="120" rx="8" fill="#eef3f7" stroke="#b7c3ce"/>
+  <text x="80" y="306" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="650" fill="#1b2430">system</text>
+  <text x="80" y="330" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">CNI, CSI, LBC, later Flux</text>
+  <text x="80" y="350" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">Application subnets</text>
+  <text x="80" y="370" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">Desired size 2</text>
+
+  <rect x="330" y="276" width="250" height="120" rx="8" fill="#eef3f7" stroke="#b7c3ce"/>
+  <text x="350" y="306" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="650" fill="#1b2430">workload</text>
+  <text x="350" y="330" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">Product Deployments, ALB targets</text>
+  <text x="350" y="350" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">Application subnets</text>
+  <text x="350" y="370" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">Desired size 2</text>
+
+  <rect x="600" y="276" width="250" height="120" rx="8" fill="#eef6f1" stroke="#b7c3ce"/>
+  <text x="620" y="306" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="650" fill="#1b2430">data</text>
+  <text x="620" y="330" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">ClickHouse and graph runtime</text>
+  <text x="620" y="350" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">Data subnets</text>
+  <text x="620" y="370" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">taint workload=data:NoSchedule</text>
+
+  <rect x="870" y="276" width="250" height="120" rx="8" fill="#eef3f7" stroke="#b7c3ce"/>
+  <text x="890" y="306" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="650" fill="#1b2430">admin</text>
+  <text x="890" y="330" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">Break-glass and ops jobs</text>
+  <text x="890" y="350" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">Application subnets</text>
+  <text x="890" y="370" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">taint workload=admin:NoSchedule</text>
+
+  <rect x="60" y="416" width="340" height="140" rx="8" fill="#f7fafc" stroke="#c5ced6"/>
+  <text x="80" y="446" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="650" fill="#1b2430">Add-ons</text>
+  <text x="80" y="470" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">VPC CNI, kube-proxy, CoreDNS</text>
+  <text x="80" y="490" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">Pod Identity agent, EBS CSI</text>
+  <text x="80" y="510" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">Mountpoint S3 CSI</text>
+  <text x="80" y="530" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">LBC IAM; controller install is Flux</text>
+
+  <rect x="420" y="416" width="340" height="140" rx="8" fill="#f7fafc" stroke="#c5ced6"/>
+  <text x="440" y="446" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="650" fill="#1b2430">Identity and access</text>
+  <text x="440" y="470" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">Pod Identity, not IRSA</text>
+  <text x="440" y="490" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">IMDSv2 hop limit 1</text>
+  <text x="440" y="510" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">Session Manager, no SSH</text>
+  <text x="440" y="530" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">GitOps access entry for the runner</text>
+
+  <rect x="780" y="416" width="340" height="140" rx="8" fill="#f7fafc" stroke="#c5ced6"/>
+  <text x="800" y="446" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="650" fill="#1b2430">Registry and storage</text>
+  <text x="800" y="470" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">Tenant ECR platform and app repos</text>
+  <text x="800" y="490" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">GitHub OIDC publisher role</text>
+  <text x="800" y="510" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">Mount bucket and Velero backup bucket</text>
+  <text x="800" y="530" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">Nodes pull images through VPC endpoints</text>
+</svg>

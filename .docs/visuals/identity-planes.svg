@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 560" role="img" aria-labelledby="title desc">
+  <title id="title">Identity planes</title>
+  <desc id="desc">Operators, workloads, and application users stay on separate identity paths.</desc>
+  <rect width="1100" height="560" fill="#f4f6f8"/>
+  <text x="40" y="42" font-family="ui-sans-serif, system-ui, sans-serif" font-size="22" font-weight="650" fill="#1b2430">Identity planes</text>
+  <text x="40" y="68" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#5b6775">Four identities stay separate. This platform does not create an identity pool. The browser calls application APIs with a JWT.</text>
+
+  <g font-family="ui-sans-serif, system-ui, sans-serif">
+    <rect x="40" y="100" width="240" height="400" rx="10" fill="#ffffff" stroke="#c5ced6"/>
+    <rect x="40" y="100" width="240" height="52" rx="10" fill="#1f3b57"/>
+    <text x="56" y="132" font-size="14" font-weight="650" fill="#ffffff">Operators</text>
+    <text x="56" y="180" font-size="13" fill="#1b2430">IAM Identity Center</text>
+    <text x="56" y="208" font-size="12" fill="#5b6775">RedRoverAdministrator</text>
+    <text x="56" y="228" font-size="12" fill="#5b6775">assigned per account</text>
+    <text x="56" y="260" font-size="12" fill="#5b6775">Home Region sign-in</text>
+    <text x="56" y="292" font-size="12" fill="#5b6775">Break-glass: Account Factory</text>
+    <text x="56" y="312" font-size="12" fill="#5b6775">SSO user</text>
+    <text x="56" y="344" font-size="12" fill="#5b6775">Home Region down:</text>
+    <text x="56" y="364" font-size="12" fill="#5b6775">red-rover-regional-recovery</text>
+    <text x="56" y="396" font-size="12" fill="#5b6775">This module does not</text>
+    <text x="56" y="416" font-size="12" fill="#5b6775">create operator users</text>
+
+    <rect x="300" y="100" width="240" height="400" rx="10" fill="#ffffff" stroke="#c5ced6"/>
+    <rect x="300" y="100" width="240" height="52" rx="10" fill="#3d6b4f"/>
+    <text x="316" y="132" font-size="14" font-weight="650" fill="#ffffff">Workloads</text>
+    <text x="316" y="180" font-size="13" fill="#1b2430">EKS Pod Identity</text>
+    <text x="316" y="208" font-size="12" fill="#5b6775">Temporary credentials</text>
+    <text x="316" y="228" font-size="12" fill="#5b6775">Not IRSA, not node role</text>
+    <text x="316" y="260" font-size="12" fill="#5b6775">Add-on roles</text>
+    <text x="316" y="280" font-size="12" fill="#5b6775">Solution roles</text>
+    <text x="316" y="300" font-size="12" fill="#5b6775">Bedrock gateway role</text>
+    <text x="316" y="332" font-size="12" fill="#5b6775">IMDSv2 hop limit 1</text>
+    <text x="316" y="364" font-size="12" fill="#5b6775">Pod cannot read IMDS</text>
+    <text x="316" y="384" font-size="12" fill="#5b6775">node credentials</text>
+    <text x="316" y="416" font-size="12" fill="#5b6775">Prefix-scoped S3, secrets,</text>
+    <text x="316" y="436" font-size="12" fill="#5b6775">and parameters</text>
+
+    <rect x="560" y="100" width="240" height="400" rx="10" fill="#ffffff" stroke="#c5ced6"/>
+    <rect x="560" y="100" width="240" height="52" rx="10" fill="#8a5a2b"/>
+    <text x="576" y="132" font-size="14" font-weight="650" fill="#ffffff">App users · Cognito</text>
+    <text x="576" y="180" font-size="13" fill="#1b2430">identity.mode = cognito</text>
+    <text x="576" y="208" font-size="12" fill="#5b6775">User pool, TOTP MFA</text>
+    <text x="576" y="228" font-size="12" fill="#5b6775">PKCE public client</text>
+    <text x="576" y="260" font-size="12" fill="#5b6775">Prefix rr-client-environment</text>
+    <text x="576" y="292" font-size="12" fill="#5b6775">Custom auth hostname</text>
+    <text x="576" y="312" font-size="12" fill="#5b6775">only in us-east-1</text>
+    <text x="576" y="344" font-size="12" fill="#5b6775">Issuer stored in Secrets</text>
+    <text x="576" y="364" font-size="12" fill="#5b6775">Manager</text>
+    <text x="576" y="396" font-size="12" fill="#5b6775">Groups: users, admins</text>
+
+    <rect x="820" y="100" width="240" height="400" rx="10" fill="#ffffff" stroke="#c5ced6"/>
+    <rect x="820" y="100" width="240" height="52" rx="10" fill="#5c4d7a"/>
+    <text x="836" y="132" font-size="14" font-weight="650" fill="#ffffff">App users · broker</text>
+    <text x="836" y="180" font-size="13" fill="#1b2430">identity.mode = broker</text>
+    <text x="836" y="208" font-size="12" fill="#5b6775">Auth hostname</text>
+    <text x="836" y="228" font-size="12" fill="#5b6775">Certificate SAN</text>
+    <text x="836" y="260" font-size="12" fill="#5b6775">Upstream list:</text>
+    <text x="836" y="280" font-size="12" fill="#5b6775">auth0, entra, okta, google</text>
+    <text x="836" y="312" font-size="12" fill="#5b6775">Broker secret prefix</text>
+    <text x="836" y="344" font-size="12" fill="#5b6775">Keycloak or the broker</text>
+    <text x="836" y="364" font-size="12" fill="#5b6775">Deployment is Flux</text>
+    <text x="836" y="396" font-size="12" fill="#5b6775">CloudFormation does not</text>
+    <text x="836" y="416" font-size="12" fill="#5b6775">install the broker</text>
+  </g>
+</svg>

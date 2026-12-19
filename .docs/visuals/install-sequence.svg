@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 420" role="img" aria-labelledby="title desc">
+  <title id="title">Install sequence</title>
+  <desc id="desc">Nine numbered steps from the management account through the Flux handoff.</desc>
+  <rect width="1180" height="420" fill="#f4f6f8"/>
+  <text x="40" y="42" font-family="ui-sans-serif, system-ui, sans-serif" font-size="22" font-weight="650" fill="#1b2430">Install sequence</text>
+  <text x="40" y="68" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#5b6775">Steps 1–5 and the Customers OU run once. Each later environment repeats 6, 8, and 9. Step 7 is the release gate.</text>
+
+  <rect x="40" y="100" width="200" height="88" rx="8" fill="#1f3b57"/>
+  <text x="56" y="132" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="650" fill="#ffffff">1–2 Management</text>
+  <text x="56" y="156" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#d5e4f2">Account, root MFA,</text>
+  <text x="56" y="174" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#d5e4f2">temporary setup-admin</text>
+
+  <rect x="260" y="100" width="200" height="88" rx="8" fill="#1f3b57"/>
+  <text x="276" y="132" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="650" fill="#ffffff">3–5 Organization</text>
+  <text x="276" y="156" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#d5e4f2">Security accounts,</text>
+  <text x="276" y="174" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#d5e4f2">landing zone, named admin</text>
+
+  <rect x="480" y="100" width="200" height="88" rx="8" fill="#24543a"/>
+  <text x="496" y="132" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="650" fill="#ffffff">6 Vend</text>
+  <text x="496" y="156" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#d7eadc">Customers OU, account,</text>
+  <text x="496" y="174" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#d7eadc">tags, catalog role</text>
+
+  <rect x="700" y="100" width="200" height="88" rx="8" fill="#24543a"/>
+  <text x="716" y="132" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="650" fill="#ffffff">7 Proof</text>
+  <text x="716" y="156" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#d7eadc">Same release in vended</text>
+  <text x="716" y="174" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#d7eadc">and customer-owned</text>
+
+  <rect x="920" y="100" width="220" height="88" rx="8" fill="#24543a"/>
+  <text x="936" y="132" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="650" fill="#ffffff">8 Phase A</text>
+  <text x="936" y="156" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#d7eadc">Account store, then VPC,</text>
+  <text x="936" y="174" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#d7eadc">stores, and baseline</text>
+
+  <path d="M240 144 H260" stroke="#5b6775" stroke-width="2"/>
+  <path d="M460 144 H480" stroke="#5b6775" stroke-width="2"/>
+  <path d="M680 144 H700" stroke="#5b6775" stroke-width="2"/>
+  <path d="M900 144 H920" stroke="#5b6775" stroke-width="2"/>
+
+  <rect x="40" y="240" width="340" height="120" rx="8" fill="#ffffff" stroke="#c5ced6"/>
+  <text x="60" y="272" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="650" fill="#1b2430">9 Phase B</text>
+  <text x="60" y="300" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">edge-root when edge or identity is listed</text>
+  <text x="60" y="320" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">eks-root when eks is listed</text>
+  <text x="60" y="340" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">bedrock.yaml when bedrock is listed</text>
+
+  <rect x="420" y="240" width="340" height="120" rx="8" fill="#ffffff" stroke="#c5ced6"/>
+  <text x="440" y="272" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="650" fill="#1b2430">Handoff</text>
+  <text x="440" y="300" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">Cluster, ECR, access entry, certificates,</text>
+  <text x="440" y="320" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">Web ACL, secrets prefix, deploy keys</text>
+  <text x="440" y="340" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">CloudFormation stops here</text>
+
+  <rect x="800" y="240" width="340" height="120" rx="8" fill="#eef6f1" stroke="#b7c3ce"/>
+  <text x="820" y="272" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="650" fill="#1b2430">After this repository</text>
+  <text x="820" y="300" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">Private runner installs Flux</text>
+  <text x="820" y="320" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">GitHub Actions publishes images</text>
+  <text x="820" y="340" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">Flux applies red-rover-gitops</text>
+
+  <path d="M1030 188 V240" stroke="#5b6775" stroke-width="2"/>
+  <path d="M380 300 H420" stroke="#5b6775" stroke-width="2"/>
+  <path d="M760 300 H800" stroke="#5b6775" stroke-width="2"/>
+</svg>

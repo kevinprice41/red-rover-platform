@@ -1,0 +1,90 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Red Rover tenant Route 53 private zone and optional public child zone
+Parameters:
+  ClientId:
+    Type: String
+    AllowedPattern: '^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$'
+  EnvironmentId:
+    Type: String
+    AllowedPattern: '^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$'
+  EnvironmentDomain:
+    Type: String
+    Description: Public DNS suffix for this tenant environment (e.g. nonprod.acme.platform.example)
+    AllowedPattern: '^[a-z0-9][a-z0-9.-]+[a-z0-9]$'
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+  ExposureMode:
+    Type: String
+    Default: public-gateway
+    AllowedValues: [private, public-edge, public-gateway]
+    Description: public-edge and public-gateway create the public hosted zone. private creates only the internal zone.
+  AdditionalVpcId:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^vpc-[0-9a-f]+$'
+    Description: Second VPC in this environment. Associated to the private zone so peered networks share internal names.
+Conditions:
+  CreatePublicZone: !Or
+    - !Equals [!Ref ExposureMode, public-edge]
+    - !Equals [!Ref ExposureMode, public-gateway]
+  HasAdditionalVpc: !Not [!Equals [!Ref AdditionalVpcId, '']]
+Resources:
+  PrivateHostedZone:
+    Type: AWS::Route53::HostedZone
+    Properties:
+      Name: !Sub 'internal.${EnvironmentDomain}'
+      VPCs:
+        - VPCId: !Ref VpcId
+          VPCRegion: !Ref AWS::Region
+        - !If
+          - HasAdditionalVpc
+          - VPCId: !Ref AdditionalVpcId
+            VPCRegion: !Ref AWS::Region
+          - !Ref AWS::NoValue
+      HostedZoneConfig:
+        Comment: !Sub 'Red Rover private zone ${ClientId}/${EnvironmentId}'
+      HostedZoneTags:
+        - Key: red-rover:clientId
+          Value: !Ref ClientId
+        - Key: red-rover:environmentId
+          Value: !Ref EnvironmentId
+        - Key: Name
+          Value: !Sub 'red-rover-${ClientId}-${EnvironmentId}-private'
+
+  PublicHostedZone:
+    Type: AWS::Route53::HostedZone
+    Condition: CreatePublicZone
+    Properties:
+      Name: !Ref EnvironmentDomain
+      HostedZoneConfig:
+        Comment: !Sub 'Red Rover public zone ${ClientId}/${EnvironmentId}'
+      HostedZoneTags:
+        - Key: red-rover:clientId
+          Value: !Ref ClientId
+        - Key: red-rover:environmentId
+          Value: !Ref EnvironmentId
+        - Key: Name
+          Value: !Sub 'red-rover-${ClientId}-${EnvironmentId}-public'
+
+Outputs:
+  ClientId:
+    Value: !Ref ClientId
+  EnvironmentId:
+    Value: !Ref EnvironmentId
+  EnvironmentDomain:
+    Value: !Ref EnvironmentDomain
+  ExposureMode:
+    Value: !Ref ExposureMode
+  PrivateHostedZoneId:
+    Value: !Ref PrivateHostedZone
+  PrivateHostedZoneName:
+    Value: !Sub 'internal.${EnvironmentDomain}'
+  PublicHostedZoneId:
+    Condition: CreatePublicZone
+    Value: !Ref PublicHostedZone
+  PublicHostedZoneName:
+    Condition: CreatePublicZone
+    Value: !Ref EnvironmentDomain
+  PublicNameServers:
+    Condition: CreatePublicZone
+    Value: !Join [',', !GetAtt PublicHostedZone.NameServers]

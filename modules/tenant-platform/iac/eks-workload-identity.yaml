@@ -1,0 +1,279 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >
+  Pod Identity for solution workloads. One role, one association per named
+  service account. Each account can use only its own prefix on the environment
+  bucket, the design-assets bucket, the tenant secrets path, and the tenant
+  parameters path. No access keys.
+Parameters:
+  ClientId:
+    Type: String
+    AllowedPattern: '^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$'
+  EnvironmentId:
+    Type: String
+    AllowedPattern: '^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$'
+  ClusterName:
+    Type: String
+  SolutionNamespace:
+    Type: String
+    Default: solutions
+    AllowedPattern: '^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$'
+    Description: Namespace whose service accounts may assume the solution role.
+  SolutionServiceAccount1:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$'
+  SolutionServiceAccount2:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$'
+  SolutionServiceAccount3:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$'
+  SolutionServiceAccount4:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$'
+  EnvironmentBucketArn:
+    Type: String
+    Description: Foundation docs bucket. Solution objects live under workloads/<service-account>/.
+  DesignAssetsBucketArn:
+    Type: String
+    Description: Product documents bucket. Same prefix rule as the environment bucket.
+  DocumentsKeyArn:
+    Type: String
+  TenantKeyArn:
+    Type: String
+  S3EndpointId:
+    Type: String
+    Description: S3 gateway endpoint. Object and list calls must arrive on it.
+  SecretsEndpointId:
+    Type: String
+    Description: Secrets Manager interface endpoint. Secret reads must arrive on it.
+  SsmEndpointId:
+    Type: String
+    Description: SSM interface endpoint. Parameter reads must arrive on it.
+Conditions:
+  HasSa1: !Not [!Equals [!Ref SolutionServiceAccount1, '']]
+  HasSa2: !Not [!Equals [!Ref SolutionServiceAccount2, '']]
+  HasSa3: !Not [!Equals [!Ref SolutionServiceAccount3, '']]
+  HasSa4: !Not [!Equals [!Ref SolutionServiceAccount4, '']]
+  HasSolution: !Or
+    - !Condition HasSa1
+    - !Condition HasSa2
+    - !Condition HasSa3
+    - !Condition HasSa4
+Resources:
+  SolutionRole:
+    Type: AWS::IAM::Role
+    Condition: HasSolution
+    Properties:
+      RoleName: !Sub 'RedRoverSolution-${ClientId}-${EnvironmentId}'
+      Description: Temporary credentials for solution pods. Prefix equals the service account name.
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - !If
+            - HasSa1
+            - Sid: AllowSolution1
+              Effect: Allow
+              Principal:
+                Service: pods.eks.amazonaws.com
+              Action:
+                - sts:AssumeRole
+                - sts:TagSession
+              Condition:
+                StringEquals:
+                  aws:RequestTag/kubernetes-namespace: !Ref SolutionNamespace
+                  aws:RequestTag/kubernetes-service-account: !Ref SolutionServiceAccount1
+                  aws:RequestTag/eks-cluster-name: !Ref ClusterName
+            - !Ref AWS::NoValue
+          - !If
+            - HasSa2
+            - Sid: AllowSolution2
+              Effect: Allow
+              Principal:
+                Service: pods.eks.amazonaws.com
+              Action:
+                - sts:AssumeRole
+                - sts:TagSession
+              Condition:
+                StringEquals:
+                  aws:RequestTag/kubernetes-namespace: !Ref SolutionNamespace
+                  aws:RequestTag/kubernetes-service-account: !Ref SolutionServiceAccount2
+                  aws:RequestTag/eks-cluster-name: !Ref ClusterName
+            - !Ref AWS::NoValue
+          - !If
+            - HasSa3
+            - Sid: AllowSolution3
+              Effect: Allow
+              Principal:
+                Service: pods.eks.amazonaws.com
+              Action:
+                - sts:AssumeRole
+                - sts:TagSession
+              Condition:
+                StringEquals:
+                  aws:RequestTag/kubernetes-namespace: !Ref SolutionNamespace
+                  aws:RequestTag/kubernetes-service-account: !Ref SolutionServiceAccount3
+                  aws:RequestTag/eks-cluster-name: !Ref ClusterName
+            - !Ref AWS::NoValue
+          - !If
+            - HasSa4
+            - Sid: AllowSolution4
+              Effect: Allow
+              Principal:
+                Service: pods.eks.amazonaws.com
+              Action:
+                - sts:AssumeRole
+                - sts:TagSession
+              Condition:
+                StringEquals:
+                  aws:RequestTag/kubernetes-namespace: !Ref SolutionNamespace
+                  aws:RequestTag/kubernetes-service-account: !Ref SolutionServiceAccount4
+                  aws:RequestTag/eks-cluster-name: !Ref ClusterName
+            - !Ref AWS::NoValue
+      Policies:
+        - PolicyName: SolutionPrefixAccess
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: LocateBuckets
+                Effect: Allow
+                Action: s3:GetBucketLocation
+                Resource:
+                  - !Ref EnvironmentBucketArn
+                  - !Ref DesignAssetsBucketArn
+                Condition:
+                  StringEquals:
+                    aws:SourceVpce: !Ref S3EndpointId
+                    aws:PrincipalTag/eks-cluster-name: !Ref ClusterName
+              - Sid: ListOwnPrefix
+                Effect: Allow
+                Action: s3:ListBucket
+                Resource:
+                  - !Ref EnvironmentBucketArn
+                  - !Ref DesignAssetsBucketArn
+                Condition:
+                  StringLike:
+                    s3:prefix:
+                      - !Sub 'workloads/${!aws:PrincipalTag/kubernetes-service-account}'
+                      - !Sub 'workloads/${!aws:PrincipalTag/kubernetes-service-account}/*'
+                  StringEquals:
+                    aws:SourceVpce: !Ref S3EndpointId
+                    aws:PrincipalTag/eks-cluster-name: !Ref ClusterName
+              - Sid: ReadWriteOwnPrefix
+                Effect: Allow
+                Action:
+                  - s3:GetObject
+                  - s3:PutObject
+                  - s3:DeleteObject
+                  - s3:AbortMultipartUpload
+                Resource:
+                  - !Sub
+                    - '${EnvironmentBucketArn}/workloads/${!aws:PrincipalTag/kubernetes-service-account}/*'
+                    - EnvironmentBucketArn: !Ref EnvironmentBucketArn
+                  - !Sub
+                    - '${DesignAssetsBucketArn}/workloads/${!aws:PrincipalTag/kubernetes-service-account}/*'
+                    - DesignAssetsBucketArn: !Ref DesignAssetsBucketArn
+                Condition:
+                  StringEquals:
+                    aws:SourceVpce: !Ref S3EndpointId
+                    aws:PrincipalTag/eks-cluster-name: !Ref ClusterName
+              - Sid: UseDocumentsKeyForS3
+                Effect: Allow
+                Action:
+                  - kms:Encrypt
+                  - kms:Decrypt
+                  - kms:GenerateDataKey*
+                  - kms:DescribeKey
+                Resource: !Ref DocumentsKeyArn
+                Condition:
+                  StringEquals:
+                    kms:ViaService: !Sub 's3.${AWS::Region}.amazonaws.com'
+                    aws:PrincipalTag/eks-cluster-name: !Ref ClusterName
+              - Sid: ReadOwnSecrets
+                Effect: Allow
+                Action:
+                  - secretsmanager:GetSecretValue
+                  - secretsmanager:DescribeSecret
+                Resource: !Sub 'arn:${AWS::Partition}:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:/red-rover/${ClientId}/${EnvironmentId}/workloads/${!aws:PrincipalTag/kubernetes-service-account}/*'
+                Condition:
+                  StringEquals:
+                    aws:SourceVpce: !Ref SecretsEndpointId
+                    aws:PrincipalTag/eks-cluster-name: !Ref ClusterName
+              - Sid: DecryptOwnSecrets
+                Effect: Allow
+                Action:
+                  - kms:Decrypt
+                  - kms:DescribeKey
+                Resource: !Ref TenantKeyArn
+                Condition:
+                  StringEquals:
+                    kms:ViaService: !Sub 'secretsmanager.${AWS::Region}.amazonaws.com'
+                    aws:PrincipalTag/eks-cluster-name: !Ref ClusterName
+              - Sid: ReadOwnParameters
+                Effect: Allow
+                Action:
+                  - ssm:GetParameter
+                  - ssm:GetParameters
+                  - ssm:GetParametersByPath
+                Resource:
+                  - !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/red-rover/${ClientId}/${EnvironmentId}/workloads/${!aws:PrincipalTag/kubernetes-service-account}'
+                  - !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/red-rover/${ClientId}/${EnvironmentId}/workloads/${!aws:PrincipalTag/kubernetes-service-account}/*'
+                Condition:
+                  StringEquals:
+                    aws:SourceVpce: !Ref SsmEndpointId
+                    aws:PrincipalTag/eks-cluster-name: !Ref ClusterName
+      Tags:
+        - Key: red-rover:clientId
+          Value: !Ref ClientId
+        - Key: red-rover:environmentId
+          Value: !Ref EnvironmentId
+
+  SolutionAssociation1:
+    Type: AWS::EKS::PodIdentityAssociation
+    Condition: HasSa1
+    Properties:
+      ClusterName: !Ref ClusterName
+      Namespace: !Ref SolutionNamespace
+      ServiceAccount: !Ref SolutionServiceAccount1
+      RoleArn: !GetAtt SolutionRole.Arn
+  SolutionAssociation2:
+    Type: AWS::EKS::PodIdentityAssociation
+    Condition: HasSa2
+    Properties:
+      ClusterName: !Ref ClusterName
+      Namespace: !Ref SolutionNamespace
+      ServiceAccount: !Ref SolutionServiceAccount2
+      RoleArn: !GetAtt SolutionRole.Arn
+  SolutionAssociation3:
+    Type: AWS::EKS::PodIdentityAssociation
+    Condition: HasSa3
+    Properties:
+      ClusterName: !Ref ClusterName
+      Namespace: !Ref SolutionNamespace
+      ServiceAccount: !Ref SolutionServiceAccount3
+      RoleArn: !GetAtt SolutionRole.Arn
+  SolutionAssociation4:
+    Type: AWS::EKS::PodIdentityAssociation
+    Condition: HasSa4
+    Properties:
+      ClusterName: !Ref ClusterName
+      Namespace: !Ref SolutionNamespace
+      ServiceAccount: !Ref SolutionServiceAccount4
+      RoleArn: !GetAtt SolutionRole.Arn
+
+Outputs:
+  SolutionWorkloadRoleArn:
+    Value: !If [HasSolution, !GetAtt SolutionRole.Arn, '']
+  SolutionNamespace:
+    Value: !Ref SolutionNamespace
+  SolutionServiceAccount1:
+    Value: !Ref SolutionServiceAccount1
+  SolutionServiceAccount2:
+    Value: !Ref SolutionServiceAccount2
+  SolutionServiceAccount3:
+    Value: !Ref SolutionServiceAccount3
+  SolutionServiceAccount4:
+    Value: !Ref SolutionServiceAccount4

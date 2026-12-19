@@ -1,0 +1,218 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Red Rover tenant EKS managed node groups — system, workload, admin
+Parameters:
+  ClientId:
+    Type: String
+    AllowedPattern: '^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$'
+  EnvironmentId:
+    Type: String
+    AllowedPattern: '^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$'
+  ClusterName:
+    Type: String
+  WorkloadSubnetIds:
+    Type: CommaDelimitedList
+    Description: Application subnets for the system, API, and admin node groups
+  DataSubnetIds:
+    Type: CommaDelimitedList
+    Description: Data-tier subnets for the ClickHouse and graph node group
+  DataGroupId:
+    Type: AWS::EC2::SecurityGroup::Id
+  EndpointClientGroupId:
+    Type: AWS::EC2::SecurityGroup::Id
+  ClusterSecurityGroupId:
+    Type: AWS::EC2::SecurityGroup::Id
+  EksManagedClusterSecurityGroupId:
+    Type: AWS::EC2::SecurityGroup::Id
+    Description: EKS-managed node security group. Required on the launch template when any other group is set.
+  SystemInstanceTypes:
+    Type: CommaDelimitedList
+    Default: t4g.medium
+  WorkloadInstanceTypes:
+    Type: CommaDelimitedList
+    Default: t4g.large
+  AdminInstanceTypes:
+    Type: CommaDelimitedList
+    Default: t4g.medium
+  SystemDesiredSize:
+    Type: Number
+    Default: 2
+  WorkloadDesiredSize:
+    Type: Number
+    Default: 2
+  AdminDesiredSize:
+    Type: Number
+    Default: 1
+  DataInstanceTypes:
+    Type: CommaDelimitedList
+    Default: r7g.large
+  DataDesiredSize:
+    Type: Number
+    Default: 2
+Resources:
+  NodeRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub 'RedRoverEksNode-${ClientId}-${EnvironmentId}'
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ec2.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub 'arn:${AWS::Partition}:iam::aws:policy/AmazonEKSWorkerNodePolicy'
+        - !Sub 'arn:${AWS::Partition}:iam::aws:policy/AmazonEC2ContainerRegistryReadOnly'
+        - !Sub 'arn:${AWS::Partition}:iam::aws:policy/AmazonEKS_CNI_Policy'
+        - !Sub 'arn:${AWS::Partition}:iam::aws:policy/AmazonSSMManagedInstanceCore'
+      Tags:
+        - Key: red-rover:clientId
+          Value: !Ref ClientId
+        - Key: red-rover:environmentId
+          Value: !Ref EnvironmentId
+
+  NodeLaunchTemplate:
+    Type: AWS::EC2::LaunchTemplate
+    Properties:
+      LaunchTemplateName: !Sub 'red-rover-${ClientId}-${EnvironmentId}-eks-node'
+      LaunchTemplateData:
+        MetadataOptions:
+          HttpEndpoint: enabled
+          HttpTokens: required
+          HttpPutResponseHopLimit: 1
+        SecurityGroupIds:
+          - !Ref EksManagedClusterSecurityGroupId
+          - !Ref EndpointClientGroupId
+        Monitoring:
+          Enabled: true
+
+  DataLaunchTemplate:
+    Type: AWS::EC2::LaunchTemplate
+    Properties:
+      LaunchTemplateName: !Sub 'red-rover-${ClientId}-${EnvironmentId}-eks-data'
+      LaunchTemplateData:
+        MetadataOptions:
+          HttpEndpoint: enabled
+          HttpTokens: required
+          HttpPutResponseHopLimit: 1
+        SecurityGroupIds:
+          - !Ref EksManagedClusterSecurityGroupId
+          - !Ref DataGroupId
+        Monitoring:
+          Enabled: true
+
+  SystemNodeGroup:
+    Type: AWS::EKS::Nodegroup
+    Properties:
+      ClusterName: !Ref ClusterName
+      NodegroupName: system
+      NodeRole: !GetAtt NodeRole.Arn
+      Subnets: !Ref WorkloadSubnetIds
+      ScalingConfig:
+        MinSize: 1
+        DesiredSize: !Ref SystemDesiredSize
+        MaxSize: 4
+      InstanceTypes: !Ref SystemInstanceTypes
+      AmiType: AL2023_ARM_64_STANDARD
+      CapacityType: ON_DEMAND
+      Labels:
+        workload: system
+      LaunchTemplate:
+        Id: !Ref NodeLaunchTemplate
+        Version: !GetAtt NodeLaunchTemplate.LatestVersionNumber
+      Tags:
+        red-rover:clientId: !Ref ClientId
+        red-rover:environmentId: !Ref EnvironmentId
+
+  WorkloadNodeGroup:
+    Type: AWS::EKS::Nodegroup
+    Properties:
+      ClusterName: !Ref ClusterName
+      NodegroupName: workload
+      NodeRole: !GetAtt NodeRole.Arn
+      Subnets: !Ref WorkloadSubnetIds
+      ScalingConfig:
+        MinSize: 1
+        DesiredSize: !Ref WorkloadDesiredSize
+        MaxSize: 8
+      InstanceTypes: !Ref WorkloadInstanceTypes
+      AmiType: AL2023_ARM_64_STANDARD
+      CapacityType: ON_DEMAND
+      Labels:
+        workload: app
+      LaunchTemplate:
+        Id: !Ref NodeLaunchTemplate
+        Version: !GetAtt NodeLaunchTemplate.LatestVersionNumber
+      Tags:
+        red-rover:clientId: !Ref ClientId
+        red-rover:environmentId: !Ref EnvironmentId
+
+  AdminNodeGroup:
+    Type: AWS::EKS::Nodegroup
+    Properties:
+      ClusterName: !Ref ClusterName
+      NodegroupName: admin
+      NodeRole: !GetAtt NodeRole.Arn
+      Subnets: !Ref WorkloadSubnetIds
+      ScalingConfig:
+        MinSize: 0
+        DesiredSize: !Ref AdminDesiredSize
+        MaxSize: 2
+      InstanceTypes: !Ref AdminInstanceTypes
+      AmiType: AL2023_ARM_64_STANDARD
+      CapacityType: ON_DEMAND
+      Labels:
+        workload: admin
+      Taints:
+        - Key: workload
+          Value: admin
+          Effect: NO_SCHEDULE
+      LaunchTemplate:
+        Id: !Ref NodeLaunchTemplate
+        Version: !GetAtt NodeLaunchTemplate.LatestVersionNumber
+      Tags:
+        red-rover:clientId: !Ref ClientId
+        red-rover:environmentId: !Ref EnvironmentId
+
+  DataNodeGroup:
+    Type: AWS::EKS::Nodegroup
+    Properties:
+      ClusterName: !Ref ClusterName
+      NodegroupName: data
+      NodeRole: !GetAtt NodeRole.Arn
+      Subnets: !Ref DataSubnetIds
+      ScalingConfig:
+        MinSize: 1
+        DesiredSize: !Ref DataDesiredSize
+        MaxSize: 6
+      InstanceTypes: !Ref DataInstanceTypes
+      AmiType: AL2023_ARM_64_STANDARD
+      CapacityType: ON_DEMAND
+      Labels:
+        workload: data
+      Taints:
+        - Key: workload
+          Value: data
+          Effect: NO_SCHEDULE
+      LaunchTemplate:
+        Id: !Ref DataLaunchTemplate
+        Version: !GetAtt DataLaunchTemplate.LatestVersionNumber
+      Tags:
+        red-rover:clientId: !Ref ClientId
+        red-rover:environmentId: !Ref EnvironmentId
+
+Outputs:
+  NodeRoleArn:
+    Value: !GetAtt NodeRole.Arn
+  SystemNodeGroupName:
+    Value: !Ref SystemNodeGroup
+  WorkloadNodeGroupName:
+    Value: !Ref WorkloadNodeGroup
+  AdminNodeGroupName:
+    Value: !Ref AdminNodeGroup
+  DataNodeGroupName:
+    Value: !Ref DataNodeGroup
+  EndpointClientGroupId:
+    Value: !Ref EndpointClientGroupId
+  ClusterSecurityGroupId:
+    Value: !Ref ClusterSecurityGroupId

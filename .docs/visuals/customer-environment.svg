@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 760" role="img" aria-labelledby="title desc">
+  <title id="title">Finished customer environment</title>
+  <desc id="desc">One customer account with configuration store, VPC, stores, edge, private EKS, Bedrock, and the Flux handoff.</desc>
+  <rect width="1180" height="760" fill="#f4f6f8"/>
+  <text x="40" y="42" font-family="ui-sans-serif, system-ui, sans-serif" font-size="22" font-weight="650" fill="#1b2430">Finished customer environment</text>
+  <text x="40" y="68" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#5b6775">Complete on AWS and waiting for Flux. Solutions appear only when the deployment record lists them.</text>
+
+  <rect x="40" y="96" width="1100" height="624" rx="12" fill="#ffffff" stroke="#c5ced6"/>
+  <text x="60" y="128" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="650" fill="#1b2430">Customer environment account</text>
+
+  <g font-family="ui-sans-serif, system-ui, sans-serif">
+    <rect x="60" y="148" width="250" height="120" rx="8" fill="#eef6f1" stroke="#b7c3ce"/>
+    <text x="76" y="176" font-size="13" font-weight="650" fill="#1b2430">Always</text>
+    <text x="76" y="200" font-size="12" fill="#5b6775">Configuration store</text>
+    <text x="76" y="220" font-size="12" fill="#5b6775">Tenant CMK</text>
+    <text x="76" y="240" font-size="12" fill="#5b6775">Catalog execution role</text>
+
+    <rect x="330" y="148" width="250" height="120" rx="8" fill="#eef3f7" stroke="#b7c3ce"/>
+    <text x="346" y="176" font-size="13" font-weight="650" fill="#1b2430">network / storage</text>
+    <text x="346" y="200" font-size="12" fill="#5b6775">One or more VPCs</text>
+    <text x="346" y="220" font-size="12" fill="#5b6775">Environment bucket</text>
+    <text x="346" y="240" font-size="12" fill="#5b6775">Design-assets bucket</text>
+
+    <rect x="600" y="148" width="250" height="120" rx="8" fill="#f7f1e8" stroke="#d7c4a8"/>
+    <text x="616" y="176" font-size="13" font-weight="650" fill="#1b2430">edge / identity</text>
+    <text x="616" y="200" font-size="12" fill="#5b6775">Route 53 zones</text>
+    <text x="616" y="220" font-size="12" fill="#5b6775">ACM certificate</text>
+    <text x="616" y="240" font-size="12" fill="#5b6775">WAF and Cognito or broker</text>
+
+    <rect x="870" y="148" width="250" height="120" rx="8" fill="#f1eef6" stroke="#c5ced6"/>
+    <text x="886" y="176" font-size="13" font-weight="650" fill="#1b2430">eks / bedrock</text>
+    <text x="886" y="200" font-size="12" fill="#5b6775">Private EKS and ECR</text>
+    <text x="886" y="220" font-size="12" fill="#5b6775">Pod Identity</text>
+    <text x="886" y="240" font-size="12" fill="#5b6775">Bedrock endpoints and profiles</text>
+
+    <rect x="60" y="292" width="1060" height="200" rx="8" fill="#f7fafc" stroke="#c5ced6"/>
+    <text x="80" y="322" font-size="13" font-weight="650" fill="#1b2430">Primary VPC</text>
+    <rect x="80" y="340" width="240" height="128" rx="6" fill="#d9efe3"/>
+    <text x="96" y="368" font-size="13" font-weight="650" fill="#1b2430">Edge</text>
+    <text x="96" y="392" font-size="12" fill="#3d5348">IGW / NAT when public</text>
+    <text x="96" y="412" font-size="12" fill="#3d5348">Future ALB</text>
+    <rect x="340" y="340" width="240" height="128" rx="6" fill="#d6e6f5"/>
+    <text x="356" y="368" font-size="13" font-weight="650" fill="#1b2430">Application</text>
+    <text x="356" y="392" font-size="12" fill="#33485c">system / API / admin</text>
+    <text x="356" y="412" font-size="12" fill="#33485c">Internal ALB</text>
+    <rect x="600" y="340" width="240" height="128" rx="6" fill="#ece7f5"/>
+    <text x="616" y="368" font-size="13" font-weight="650" fill="#1b2430">Endpoint</text>
+    <text x="616" y="392" font-size="12" fill="#433c55">PrivateLink</text>
+    <text x="616" y="412" font-size="12" fill="#433c55">Bedrock when listed</text>
+    <rect x="860" y="340" width="240" height="128" rx="6" fill="#f6e6cc"/>
+    <text x="876" y="368" font-size="13" font-weight="650" fill="#1b2430">Data</text>
+    <text x="876" y="392" font-size="12" fill="#5a4630">ClickHouse / graph</text>
+    <text x="876" y="412" font-size="12" fill="#5a4630">No internet route</text>
+
+    <rect x="60" y="516" width="520" height="176" rx="8" fill="#eef3f7" stroke="#c5ced6"/>
+    <text x="80" y="548" font-size="13" font-weight="650" fill="#1b2430">Account security baseline</text>
+    <text x="80" y="576" font-size="12" fill="#5b6775">Public-access block, EBS encryption, IMDSv2</text>
+    <text x="80" y="598" font-size="12" fill="#5b6775">Data-event trail, Access Analyzer</text>
+    <text x="80" y="620" font-size="12" fill="#5b6775">GuardDuty, Security Hub, Inspector</text>
+    <text x="80" y="642" font-size="12" fill="#5b6775">Daily vault, mode az</text>
+    <text x="80" y="664" font-size="12" fill="#5b6775">Vended accounts keep the organization trail</text>
+
+    <rect x="600" y="516" width="520" height="176" rx="8" fill="#f1eef6" stroke="#c5ced6"/>
+    <text x="620" y="548" font-size="13" font-weight="650" fill="#1b2430">Flux handoff</text>
+    <text x="620" y="576" font-size="12" fill="#5b6775">Private cluster endpoint and access entry</text>
+    <text x="620" y="598" font-size="12" fill="#5b6775">ECR URIs and image-publisher role</text>
+    <text x="620" y="620" font-size="12" fill="#5b6775">Certificate, zone, Web ACL, edge groups</text>
+    <text x="620" y="642" font-size="12" fill="#5b6775">Secrets and parameters prefixes</text>
+    <text x="620" y="664" font-size="12" fill="#5b6775">Deploy keys in Secrets Manager</text>
+  </g>
+</svg>

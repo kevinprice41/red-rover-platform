@@ -1,0 +1,243 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Red Rover tenant edge root — DNS, ACM, identity, and WAFv2 for the environment edge
+Parameters:
+  ClientId:
+    Type: String
+    AllowedPattern: '^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$'
+  EnvironmentId:
+    Type: String
+    AllowedPattern: '^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$'
+  EnvironmentDomain:
+    Type: String
+    AllowedPattern: '^[a-z0-9][a-z0-9.-]+[a-z0-9]$'
+  AppHostname:
+    Type: String
+    Default: ''
+    Description: Defaults to app.<EnvironmentDomain> when empty
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+  ExposureMode:
+    Type: String
+    Default: public-gateway
+    AllowedValues: [private, public-edge, public-gateway]
+    Description: private installs the internal zone only. public-edge and public-gateway also install the public zone, certificate, and WAF.
+  AdditionalVpcId:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^vpc-[0-9a-f]+$'
+    Description: Peered VPC associated with the private zone.
+  WafRateLimit:
+    Type: Number
+    Default: 2000
+    MinValue: 100
+  EnableShieldAdvanced:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['true', 'false']
+  IdentityMode:
+    Type: String
+    Default: none
+    AllowedValues: [none, cognito, broker]
+    Description: none skips application identity. cognito creates a user pool. broker records upstream providers for Flux.
+  AuthHostname:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^[a-z0-9][a-z0-9.-]+[a-z0-9]$'
+    Description: Defaults to auth.<EnvironmentDomain> when identity is on.
+  UpstreamProviders:
+    Type: String
+    Default: ''
+    Description: Comma-separated broker providers. auth0, entra, okta, google.
+  CognitoDomainPrefix:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$'
+  IdentitySignUp:
+    Type: String
+    Default: admin
+    AllowedValues: [admin, open]
+  CallbackUrl:
+    Type: String
+    Default: ''
+  LogoutUrl:
+    Type: String
+    Default: ''
+  TenantKeyArn:
+    Type: String
+    Description: Secrets Manager CMK from account-root.
+  DnsTemplateUrl:
+    Type: String
+    AllowedPattern: 'https://.+'
+  EdgeCertificateTemplateUrl:
+    Type: String
+    AllowedPattern: 'https://.+'
+  EdgeWafTemplateUrl:
+    Type: String
+    AllowedPattern: 'https://.+'
+  IdentityTemplateUrl:
+    Type: String
+    AllowedPattern: 'https://.+'
+Conditions:
+  HasAppHostname: !Not [!Equals [!Ref AppHostname, '']]
+  PublicEdge: !Or
+    - !Equals [!Ref ExposureMode, public-edge]
+    - !Equals [!Ref ExposureMode, public-gateway]
+  IdentityOn: !Or
+    - !Equals [!Ref IdentityMode, cognito]
+    - !Equals [!Ref IdentityMode, broker]
+  HasAuthHostname: !Not [!Equals [!Ref AuthHostname, '']]
+  HasCallback: !Not [!Equals [!Ref CallbackUrl, '']]
+  HasLogout: !Not [!Equals [!Ref LogoutUrl, '']]
+  UseCustomDomainCert: !And
+    - !Condition PublicEdge
+    - !Equals [!Ref 'AWS::Region', us-east-1]
+    - !Equals [!Ref IdentityMode, cognito]
+Resources:
+  Dns:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: !Ref DnsTemplateUrl
+      TimeoutInMinutes: 30
+      Parameters:
+        ClientId: !Ref ClientId
+        EnvironmentId: !Ref EnvironmentId
+        EnvironmentDomain: !Ref EnvironmentDomain
+        VpcId: !Ref VpcId
+        ExposureMode: !Ref ExposureMode
+        AdditionalVpcId: !Ref AdditionalVpcId
+  Certificate:
+    Type: AWS::CloudFormation::Stack
+    Condition: PublicEdge
+    DependsOn: Dns
+    Properties:
+      TemplateURL: !Ref EdgeCertificateTemplateUrl
+      TimeoutInMinutes: 60
+      Parameters:
+        ClientId: !Ref ClientId
+        EnvironmentId: !Ref EnvironmentId
+        AppHostname: !If
+          - HasAppHostname
+          - !Ref AppHostname
+          - !Sub 'app.${EnvironmentDomain}'
+        AuthHostname: !If
+          - IdentityOn
+          - !If
+            - HasAuthHostname
+            - !Ref AuthHostname
+            - !Sub 'auth.${EnvironmentDomain}'
+          - ''
+        PublicHostedZoneId: !GetAtt Dns.Outputs.PublicHostedZoneId
+  Waf:
+    Type: AWS::CloudFormation::Stack
+    Condition: PublicEdge
+    DependsOn: Dns
+    Properties:
+      TemplateURL: !Ref EdgeWafTemplateUrl
+      TimeoutInMinutes: 30
+      Parameters:
+        ClientId: !Ref ClientId
+        EnvironmentId: !Ref EnvironmentId
+        RateLimit: !Ref WafRateLimit
+        EnableShieldAdvanced: !Ref EnableShieldAdvanced
+        PublicHostedZoneId: !GetAtt Dns.Outputs.PublicHostedZoneId
+  Identity:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: !Ref IdentityTemplateUrl
+      TimeoutInMinutes: 30
+      Parameters:
+        ClientId: !Ref ClientId
+        EnvironmentId: !Ref EnvironmentId
+        EnvironmentDomain: !Ref EnvironmentDomain
+        IdentityMode: !Ref IdentityMode
+        AuthHostname: !If
+          - IdentityOn
+          - !If
+            - HasAuthHostname
+            - !Ref AuthHostname
+            - !Sub 'auth.${EnvironmentDomain}'
+          - ''
+        UpstreamProviders: !Ref UpstreamProviders
+        CognitoDomainPrefix: !Ref CognitoDomainPrefix
+        IdentitySignUp: !Ref IdentitySignUp
+        CallbackUrl: !If
+          - HasCallback
+          - !Ref CallbackUrl
+          - !If
+            - HasAppHostname
+            - !Sub 'https://${AppHostname}/oauth2/callback'
+            - !Sub 'https://app.${EnvironmentDomain}/oauth2/callback'
+        LogoutUrl: !If
+          - HasLogout
+          - !Ref LogoutUrl
+          - !If
+            - HasAppHostname
+            - !Sub 'https://${AppHostname}/'
+            - !Sub 'https://app.${EnvironmentDomain}/'
+        CertificateArn: !If
+          - UseCustomDomainCert
+          - !GetAtt Certificate.Outputs.CertificateArn
+          - ''
+        PublicHostedZoneId: !If
+          - PublicEdge
+          - !GetAtt Dns.Outputs.PublicHostedZoneId
+          - ''
+        TenantKeyArn: !Ref TenantKeyArn
+Outputs:
+  Installation:
+    Value: !Ref AWS::StackId
+  ClientId:
+    Value: !Ref ClientId
+  EnvironmentId:
+    Value: !Ref EnvironmentId
+  EnvironmentDomain:
+    Value: !Ref EnvironmentDomain
+  ExposureMode:
+    Value: !Ref ExposureMode
+  AppHostname:
+    Condition: PublicEdge
+    Value: !GetAtt Certificate.Outputs.AppHostname
+  PrivateHostedZoneId:
+    Value: !GetAtt Dns.Outputs.PrivateHostedZoneId
+  PublicHostedZoneId:
+    Condition: PublicEdge
+    Value: !GetAtt Dns.Outputs.PublicHostedZoneId
+  PublicNameServers:
+    Condition: PublicEdge
+    Value: !GetAtt Dns.Outputs.PublicNameServers
+  CertificateArn:
+    Condition: PublicEdge
+    Value: !GetAtt Certificate.Outputs.CertificateArn
+  WebACLArn:
+    Condition: PublicEdge
+    Value: !GetAtt Waf.Outputs.WebACLArn
+  WebACLId:
+    Condition: PublicEdge
+    Value: !GetAtt Waf.Outputs.WebACLId
+  WafLogGroupName:
+    Condition: PublicEdge
+    Value: !GetAtt Waf.Outputs.WafLogGroupName
+  ShieldStandardNote:
+    Condition: PublicEdge
+    Value: !GetAtt Waf.Outputs.ShieldStandardNote
+  ShieldAdvancedEnabled:
+    Condition: PublicEdge
+    Value: !GetAtt Waf.Outputs.ShieldAdvancedEnabled
+  IdentityMode:
+    Value: !GetAtt Identity.Outputs.IdentityMode
+  IdentitySecretPrefix:
+    Value: !GetAtt Identity.Outputs.IdentitySecretPrefix
+  AuthHostname:
+    Value: !GetAtt Identity.Outputs.AuthHostname
+  UserPoolId:
+    Value: !GetAtt Identity.Outputs.UserPoolId
+  UserPoolClientId:
+    Value: !GetAtt Identity.Outputs.UserPoolClientId
+  HostedUiUrl:
+    Value: !GetAtt Identity.Outputs.HostedUiUrl
+  IssuerUrl:
+    Value: !GetAtt Identity.Outputs.IssuerUrl
+  IdentitySecretArn:
+    Value: !GetAtt Identity.Outputs.IdentitySecretArn
+  UpstreamProviders:
+    Value: !GetAtt Identity.Outputs.UpstreamProviders

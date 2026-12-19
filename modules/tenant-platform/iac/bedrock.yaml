@@ -1,0 +1,671 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Red Rover tenant Bedrock — gateway role, application inference profiles, guardrail, invocation log destination
+Parameters:
+  ClientId:
+    Type: String
+    AllowedPattern: '^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$'
+  EnvironmentId:
+    Type: String
+    AllowedPattern: '^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$'
+  ClusterName:
+    Type: String
+    Description: Private EKS cluster that hosts the model-gateway service account
+  BedrockRuntimeEndpointId:
+    Type: String
+    AllowedPattern: '^vpce-[a-z0-9]+$'
+    Description: Runtime interface endpoint. Invoke calls must arrive on it.
+  BedrockControlEndpointId:
+    Type: String
+    AllowedPattern: '^vpce-[a-z0-9]+$'
+    Description: Control-plane interface endpoint. Profile and guardrail reads must arrive on it.
+  ModelId1:
+    Type: String
+    AllowedPattern: '^[a-z0-9][a-z0-9.:_-]{1,200}$'
+    Description: Foundation model id. The gateway invokes the application profile copied from it.
+  ModelId2:
+    Type: String
+    Default: '-'
+    AllowedPattern: '^-$|^[a-z0-9][a-z0-9.:_-]{1,200}$'
+  ModelId3:
+    Type: String
+    Default: '-'
+    AllowedPattern: '^-$|^[a-z0-9][a-z0-9.:_-]{1,200}$'
+  ModelId4:
+    Type: String
+    Default: '-'
+    AllowedPattern: '^-$|^[a-z0-9][a-z0-9.:_-]{1,200}$'
+  DeploymentMode:
+    Type: String
+    Default: on-demand
+    AllowedValues: [on-demand, cross-region]
+    Description: on-demand copies the Regional foundation model. cross-region copies the system geographic profile.
+  GeographicBoundary:
+    Type: String
+    Default: none
+    AllowedValues: [none, us, eu, apac, uk, global]
+    Description: Required when DeploymentMode is cross-region. none for on-demand. global leaves the commercial geography.
+  GuardrailStrength:
+    Type: String
+    Default: HIGH
+    AllowedValues: [NONE, LOW, MEDIUM, HIGH]
+    Description: Content-filter strength. Prompt-attack output stays NONE. PII anonymize and profanity stay on.
+  InvocationLogRetentionDays:
+    Type: Number
+    Default: 90
+    AllowedValues: [30, 60, 90, 180, 365]
+Rules:
+  BoundaryMatchesMode:
+    Assertions:
+      - Assert: !Or
+          - !And
+            - !Equals [!Ref DeploymentMode, on-demand]
+            - !Equals [!Ref GeographicBoundary, none]
+          - !And
+            - !Equals [!Ref DeploymentMode, cross-region]
+            - !Not [!Equals [!Ref GeographicBoundary, none]]
+        AssertDescription: on-demand uses GeographicBoundary none. cross-region requires us, eu, apac, uk, or global.
+Conditions:
+  CrossRegion: !Equals [!Ref DeploymentMode, cross-region]
+  HasModel2: !Not [!Equals [!Ref ModelId2, '-']]
+  HasModel3: !Not [!Equals [!Ref ModelId3, '-']]
+  HasModel4: !Not [!Equals [!Ref ModelId4, '-']]
+Resources:
+  BedrockKey:
+    Type: AWS::KMS::Key
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Description: !Sub 'Red Rover Bedrock key (${ClientId}/${EnvironmentId})'
+      EnableKeyRotation: true
+      KeyPolicy:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: EnableRootAccountAdmin
+            Effect: Allow
+            Principal:
+              AWS: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:root'
+            Action: 'kms:*'
+            Resource: '*'
+          - Sid: AllowCloudWatchLogs
+            Effect: Allow
+            Principal:
+              Service: !Sub 'logs.${AWS::Region}.amazonaws.com'
+            Action:
+              - kms:Encrypt*
+              - kms:Decrypt*
+              - kms:ReEncrypt*
+              - kms:GenerateDataKey*
+              - kms:Describe*
+            Resource: '*'
+            Condition:
+              ArnEquals:
+                kms:EncryptionContext:aws:logs:arn: !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/red-rover/${ClientId}/${EnvironmentId}/bedrock/invocations'
+          - Sid: AllowBedrock
+            Effect: Allow
+            Principal:
+              Service: bedrock.amazonaws.com
+            Action:
+              - kms:Decrypt
+              - kms:DescribeKey
+              - kms:GenerateDataKey
+            Resource: '*'
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+              ArnLike:
+                aws:SourceArn: !Sub 'arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:*'
+      Tags:
+        - Key: red-rover:clientId
+          Value: !Ref ClientId
+        - Key: red-rover:environmentId
+          Value: !Ref EnvironmentId
+
+  BedrockKeyAlias:
+    Type: AWS::KMS::Alias
+    Properties:
+      AliasName: !Sub 'alias/red-rover-bedrock-${ClientId}-${EnvironmentId}'
+      TargetKeyId: !Ref BedrockKey
+
+  InvocationLogGroup:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      LogGroupName: !Sub '/red-rover/${ClientId}/${EnvironmentId}/bedrock/invocations'
+      RetentionInDays: !Ref InvocationLogRetentionDays
+      KmsKeyId: !GetAtt BedrockKey.Arn
+      Tags:
+        - Key: red-rover:clientId
+          Value: !Ref ClientId
+        - Key: red-rover:environmentId
+          Value: !Ref EnvironmentId
+
+  # Account-wide logging configuration is applied by the install script.
+  # Text, image, and embedding bodies stay off. Guardrail anonymize does not redact invocation logs.
+  InvocationLoggingRole:
+    Type: AWS::IAM::Role
+    DependsOn: InvocationLogGroup
+    Properties:
+      RoleName: !Sub 'Red RoverBedrockLogging-${ClientId}-${EnvironmentId}'
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: bedrock.amazonaws.com
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+              ArnLike:
+                aws:SourceArn: !Sub 'arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:*'
+      Policies:
+        - PolicyName: WriteInvocationMetadata
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource:
+                  - !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/red-rover/${ClientId}/${EnvironmentId}/bedrock/invocations'
+                  - !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/red-rover/${ClientId}/${EnvironmentId}/bedrock/invocations:*'
+                  - !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/red-rover/${ClientId}/${EnvironmentId}/bedrock/invocations:log-stream:*'
+      Tags:
+        - Key: red-rover:clientId
+          Value: !Ref ClientId
+        - Key: red-rover:environmentId
+          Value: !Ref EnvironmentId
+
+  GatewayGuardrail:
+    Type: AWS::Bedrock::Guardrail
+    Properties:
+      Name: !Sub 'rr-${ClientId}'
+      Description: !Sub 'Environment guardrail for ${ClientId} ${EnvironmentId}'
+      KmsKeyArn: !GetAtt BedrockKey.Arn
+      BlockedInputMessaging: This request was blocked by the environment guardrail.
+      BlockedOutputsMessaging: This response was blocked by the environment guardrail.
+      ContentPolicyConfig:
+        FiltersConfig:
+          - Type: HATE
+            InputStrength: !Ref GuardrailStrength
+            OutputStrength: !Ref GuardrailStrength
+          - Type: INSULTS
+            InputStrength: !Ref GuardrailStrength
+            OutputStrength: !Ref GuardrailStrength
+          - Type: SEXUAL
+            InputStrength: !Ref GuardrailStrength
+            OutputStrength: !Ref GuardrailStrength
+          - Type: VIOLENCE
+            InputStrength: !Ref GuardrailStrength
+            OutputStrength: !Ref GuardrailStrength
+          - Type: MISCONDUCT
+            InputStrength: !Ref GuardrailStrength
+            OutputStrength: !Ref GuardrailStrength
+          - Type: PROMPT_ATTACK
+            InputStrength: !Ref GuardrailStrength
+            OutputStrength: NONE
+      SensitiveInformationPolicyConfig:
+        PiiEntitiesConfig:
+          - Type: ADDRESS
+            Action: ANONYMIZE
+          - Type: EMAIL
+            Action: ANONYMIZE
+          - Type: NAME
+            Action: ANONYMIZE
+          - Type: PHONE
+            Action: ANONYMIZE
+          - Type: US_SOCIAL_SECURITY_NUMBER
+            Action: ANONYMIZE
+          - Type: CREDIT_DEBIT_CARD_NUMBER
+            Action: ANONYMIZE
+          - Type: AWS_ACCESS_KEY
+            Action: ANONYMIZE
+          - Type: AWS_SECRET_KEY
+            Action: ANONYMIZE
+          - Type: PASSWORD
+            Action: ANONYMIZE
+          - Type: IP_ADDRESS
+            Action: ANONYMIZE
+          - Type: USERNAME
+            Action: ANONYMIZE
+          - Type: PIN
+            Action: ANONYMIZE
+      WordPolicyConfig:
+        ManagedWordListsConfig:
+          - Type: PROFANITY
+      CrossRegionConfig: !If
+        - CrossRegion
+        - GuardrailProfileArn: !Sub 'arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:guardrail-profile/${GeographicBoundary}.guardrail.v1:0'
+        - !Ref AWS::NoValue
+      Tags:
+        - Key: red-rover:clientId
+          Value: !Ref ClientId
+        - Key: red-rover:environmentId
+          Value: !Ref EnvironmentId
+
+  GatewayGuardrailVersion:
+    Type: AWS::Bedrock::GuardrailVersion
+    Properties:
+      GuardrailIdentifier: !GetAtt GatewayGuardrail.GuardrailId
+      Description: baseline
+
+  Profile1:
+    Type: AWS::Bedrock::ApplicationInferenceProfile
+    Properties:
+      InferenceProfileName: !Sub '${ClientId}-m1'
+      Description: !Sub 'Profile m1 ${ClientId} ${EnvironmentId}'
+      ModelSource:
+        CopyFrom: !If
+          - CrossRegion
+          - !Sub 'arn:${AWS::Partition}:bedrock:${AWS::Region}::inference-profile/${GeographicBoundary}.${ModelId1}'
+          - !Sub 'arn:${AWS::Partition}:bedrock:${AWS::Region}::foundation-model/${ModelId1}'
+      Tags:
+        - Key: red-rover:clientId
+          Value: !Ref ClientId
+        - Key: red-rover:environmentId
+          Value: !Ref EnvironmentId
+        - Key: red-rover:modelId
+          Value: !Ref ModelId1
+        - Key: red-rover:deploymentMode
+          Value: !Ref DeploymentMode
+
+  Profile2:
+    Type: AWS::Bedrock::ApplicationInferenceProfile
+    Condition: HasModel2
+    Properties:
+      InferenceProfileName: !Sub '${ClientId}-m2'
+      Description: !Sub 'Profile m2 ${ClientId} ${EnvironmentId}'
+      ModelSource:
+        CopyFrom: !If
+          - CrossRegion
+          - !Sub 'arn:${AWS::Partition}:bedrock:${AWS::Region}::inference-profile/${GeographicBoundary}.${ModelId2}'
+          - !Sub 'arn:${AWS::Partition}:bedrock:${AWS::Region}::foundation-model/${ModelId2}'
+      Tags:
+        - Key: red-rover:clientId
+          Value: !Ref ClientId
+        - Key: red-rover:environmentId
+          Value: !Ref EnvironmentId
+        - Key: red-rover:modelId
+          Value: !Ref ModelId2
+        - Key: red-rover:deploymentMode
+          Value: !Ref DeploymentMode
+
+  Profile3:
+    Type: AWS::Bedrock::ApplicationInferenceProfile
+    Condition: HasModel3
+    Properties:
+      InferenceProfileName: !Sub '${ClientId}-m3'
+      Description: !Sub 'Profile m3 ${ClientId} ${EnvironmentId}'
+      ModelSource:
+        CopyFrom: !If
+          - CrossRegion
+          - !Sub 'arn:${AWS::Partition}:bedrock:${AWS::Region}::inference-profile/${GeographicBoundary}.${ModelId3}'
+          - !Sub 'arn:${AWS::Partition}:bedrock:${AWS::Region}::foundation-model/${ModelId3}'
+      Tags:
+        - Key: red-rover:clientId
+          Value: !Ref ClientId
+        - Key: red-rover:environmentId
+          Value: !Ref EnvironmentId
+        - Key: red-rover:modelId
+          Value: !Ref ModelId3
+        - Key: red-rover:deploymentMode
+          Value: !Ref DeploymentMode
+
+  Profile4:
+    Type: AWS::Bedrock::ApplicationInferenceProfile
+    Condition: HasModel4
+    Properties:
+      InferenceProfileName: !Sub '${ClientId}-m4'
+      Description: !Sub 'Profile m4 ${ClientId} ${EnvironmentId}'
+      ModelSource:
+        CopyFrom: !If
+          - CrossRegion
+          - !Sub 'arn:${AWS::Partition}:bedrock:${AWS::Region}::inference-profile/${GeographicBoundary}.${ModelId4}'
+          - !Sub 'arn:${AWS::Partition}:bedrock:${AWS::Region}::foundation-model/${ModelId4}'
+      Tags:
+        - Key: red-rover:clientId
+          Value: !Ref ClientId
+        - Key: red-rover:environmentId
+          Value: !Ref EnvironmentId
+        - Key: red-rover:modelId
+          Value: !Ref ModelId4
+        - Key: red-rover:deploymentMode
+          Value: !Ref DeploymentMode
+
+  GatewayRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub 'RedRoverBedrockGateway-${ClientId}-${EnvironmentId}'
+      Description: Pod Identity for model-gateway in namespace inference
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: AllowEksAuthToAssumeRoleForPodIdentity
+            Effect: Allow
+            Principal:
+              Service: pods.eks.amazonaws.com
+            Action:
+              - sts:AssumeRole
+              - sts:TagSession
+            Condition:
+              StringEquals:
+                aws:RequestTag/kubernetes-namespace: inference
+                aws:RequestTag/kubernetes-service-account: model-gateway
+                aws:RequestTag/eks-cluster-name: !Ref ClusterName
+      Tags:
+        - Key: red-rover:clientId
+          Value: !Ref ClientId
+        - Key: red-rover:environmentId
+          Value: !Ref EnvironmentId
+
+  GatewayGuardrailAccess:
+    Type: AWS::IAM::Policy
+    Properties:
+      PolicyName: GuardrailAndReads
+      Roles:
+        - !Ref GatewayRole
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: ApplyGuardrail
+            Effect: Allow
+            Action: bedrock:ApplyGuardrail
+            Resource: !GetAtt GatewayGuardrail.GuardrailArn
+            Condition:
+              StringEquals:
+                aws:SourceVpce: !Ref BedrockRuntimeEndpointId
+                aws:RequestedRegion: !Ref AWS::Region
+          - Sid: ReadGuardrail
+            Effect: Allow
+            Action: bedrock:GetGuardrail
+            Resource: !GetAtt GatewayGuardrail.GuardrailArn
+            Condition:
+              StringEquals:
+                aws:SourceVpce: !Ref BedrockControlEndpointId
+                aws:RequestedRegion: !Ref AWS::Region
+          - Sid: ListProfiles
+            Effect: Allow
+            Action: bedrock:ListInferenceProfiles
+            Resource: '*'
+            Condition:
+              StringEquals:
+                aws:SourceVpce: !Ref BedrockControlEndpointId
+                aws:RequestedRegion: !Ref AWS::Region
+
+  InvokeModel1:
+    Type: AWS::IAM::Policy
+    Properties:
+      PolicyName: InvokeModel1
+      Roles:
+        - !Ref GatewayRole
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: InvokeThroughProfile
+            Effect: Allow
+            Action:
+              - bedrock:InvokeModel
+              - bedrock:InvokeModelWithResponseStream
+            Resource:
+              - !GetAtt Profile1.InferenceProfileArn
+              - !Sub 'arn:${AWS::Partition}:bedrock:${AWS::Region}::foundation-model/${ModelId1}'
+            Condition:
+              StringEquals:
+                aws:SourceVpce: !Ref BedrockRuntimeEndpointId
+                aws:RequestedRegion: !Ref AWS::Region
+              ArnLike:
+                bedrock:GuardrailIdentifier:
+                  - !GetAtt GatewayGuardrail.GuardrailArn
+                  - !Sub '${GatewayGuardrail.GuardrailArn}:*'
+          - Sid: ReadModel
+            Effect: Allow
+            Action:
+              - bedrock:GetInferenceProfile
+              - bedrock:GetFoundationModel
+            Resource:
+              - !GetAtt Profile1.InferenceProfileArn
+              - !Sub 'arn:${AWS::Partition}:bedrock:${AWS::Region}::foundation-model/${ModelId1}'
+            Condition:
+              StringEquals:
+                aws:SourceVpce: !Ref BedrockControlEndpointId
+                aws:RequestedRegion: !Ref AWS::Region
+          - !If
+            - CrossRegion
+            - Sid: InvokeAcrossProfileRegions
+              Effect: Allow
+              Action:
+                - bedrock:InvokeModel
+                - bedrock:InvokeModelWithResponseStream
+              Resource:
+                - !Sub 'arn:${AWS::Partition}:bedrock:*::foundation-model/${ModelId1}'
+                - !Sub 'arn:${AWS::Partition}:bedrock:${AWS::Region}::inference-profile/${GeographicBoundary}.${ModelId1}'
+              Condition:
+                StringEquals:
+                  aws:SourceVpce: !Ref BedrockRuntimeEndpointId
+                  aws:RequestedRegion: !Ref AWS::Region
+                ArnLike:
+                  bedrock:GuardrailIdentifier:
+                    - !GetAtt GatewayGuardrail.GuardrailArn
+                    - !Sub '${GatewayGuardrail.GuardrailArn}:*'
+            - !Ref AWS::NoValue
+
+  InvokeModel2:
+    Type: AWS::IAM::Policy
+    Condition: HasModel2
+    Properties:
+      PolicyName: InvokeModel2
+      Roles:
+        - !Ref GatewayRole
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: InvokeThroughProfile
+            Effect: Allow
+            Action:
+              - bedrock:InvokeModel
+              - bedrock:InvokeModelWithResponseStream
+            Resource:
+              - !GetAtt Profile2.InferenceProfileArn
+              - !Sub 'arn:${AWS::Partition}:bedrock:${AWS::Region}::foundation-model/${ModelId2}'
+            Condition:
+              StringEquals:
+                aws:SourceVpce: !Ref BedrockRuntimeEndpointId
+                aws:RequestedRegion: !Ref AWS::Region
+              ArnLike:
+                bedrock:GuardrailIdentifier:
+                  - !GetAtt GatewayGuardrail.GuardrailArn
+                  - !Sub '${GatewayGuardrail.GuardrailArn}:*'
+          - Sid: ReadModel
+            Effect: Allow
+            Action:
+              - bedrock:GetInferenceProfile
+              - bedrock:GetFoundationModel
+            Resource:
+              - !GetAtt Profile2.InferenceProfileArn
+              - !Sub 'arn:${AWS::Partition}:bedrock:${AWS::Region}::foundation-model/${ModelId2}'
+            Condition:
+              StringEquals:
+                aws:SourceVpce: !Ref BedrockControlEndpointId
+                aws:RequestedRegion: !Ref AWS::Region
+          - !If
+            - CrossRegion
+            - Sid: InvokeAcrossProfileRegions
+              Effect: Allow
+              Action:
+                - bedrock:InvokeModel
+                - bedrock:InvokeModelWithResponseStream
+              Resource:
+                - !Sub 'arn:${AWS::Partition}:bedrock:*::foundation-model/${ModelId2}'
+                - !Sub 'arn:${AWS::Partition}:bedrock:${AWS::Region}::inference-profile/${GeographicBoundary}.${ModelId2}'
+              Condition:
+                StringEquals:
+                  aws:SourceVpce: !Ref BedrockRuntimeEndpointId
+                  aws:RequestedRegion: !Ref AWS::Region
+                ArnLike:
+                  bedrock:GuardrailIdentifier:
+                    - !GetAtt GatewayGuardrail.GuardrailArn
+                    - !Sub '${GatewayGuardrail.GuardrailArn}:*'
+            - !Ref AWS::NoValue
+
+  InvokeModel3:
+    Type: AWS::IAM::Policy
+    Condition: HasModel3
+    Properties:
+      PolicyName: InvokeModel3
+      Roles:
+        - !Ref GatewayRole
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: InvokeThroughProfile
+            Effect: Allow
+            Action:
+              - bedrock:InvokeModel
+              - bedrock:InvokeModelWithResponseStream
+            Resource:
+              - !GetAtt Profile3.InferenceProfileArn
+              - !Sub 'arn:${AWS::Partition}:bedrock:${AWS::Region}::foundation-model/${ModelId3}'
+            Condition:
+              StringEquals:
+                aws:SourceVpce: !Ref BedrockRuntimeEndpointId
+                aws:RequestedRegion: !Ref AWS::Region
+              ArnLike:
+                bedrock:GuardrailIdentifier:
+                  - !GetAtt GatewayGuardrail.GuardrailArn
+                  - !Sub '${GatewayGuardrail.GuardrailArn}:*'
+          - Sid: ReadModel
+            Effect: Allow
+            Action:
+              - bedrock:GetInferenceProfile
+              - bedrock:GetFoundationModel
+            Resource:
+              - !GetAtt Profile3.InferenceProfileArn
+              - !Sub 'arn:${AWS::Partition}:bedrock:${AWS::Region}::foundation-model/${ModelId3}'
+            Condition:
+              StringEquals:
+                aws:SourceVpce: !Ref BedrockControlEndpointId
+                aws:RequestedRegion: !Ref AWS::Region
+          - !If
+            - CrossRegion
+            - Sid: InvokeAcrossProfileRegions
+              Effect: Allow
+              Action:
+                - bedrock:InvokeModel
+                - bedrock:InvokeModelWithResponseStream
+              Resource:
+                - !Sub 'arn:${AWS::Partition}:bedrock:*::foundation-model/${ModelId3}'
+                - !Sub 'arn:${AWS::Partition}:bedrock:${AWS::Region}::inference-profile/${GeographicBoundary}.${ModelId3}'
+              Condition:
+                StringEquals:
+                  aws:SourceVpce: !Ref BedrockRuntimeEndpointId
+                  aws:RequestedRegion: !Ref AWS::Region
+                ArnLike:
+                  bedrock:GuardrailIdentifier:
+                    - !GetAtt GatewayGuardrail.GuardrailArn
+                    - !Sub '${GatewayGuardrail.GuardrailArn}:*'
+            - !Ref AWS::NoValue
+
+  InvokeModel4:
+    Type: AWS::IAM::Policy
+    Condition: HasModel4
+    Properties:
+      PolicyName: InvokeModel4
+      Roles:
+        - !Ref GatewayRole
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: InvokeThroughProfile
+            Effect: Allow
+            Action:
+              - bedrock:InvokeModel
+              - bedrock:InvokeModelWithResponseStream
+            Resource:
+              - !GetAtt Profile4.InferenceProfileArn
+              - !Sub 'arn:${AWS::Partition}:bedrock:${AWS::Region}::foundation-model/${ModelId4}'
+            Condition:
+              StringEquals:
+                aws:SourceVpce: !Ref BedrockRuntimeEndpointId
+                aws:RequestedRegion: !Ref AWS::Region
+              ArnLike:
+                bedrock:GuardrailIdentifier:
+                  - !GetAtt GatewayGuardrail.GuardrailArn
+                  - !Sub '${GatewayGuardrail.GuardrailArn}:*'
+          - Sid: ReadModel
+            Effect: Allow
+            Action:
+              - bedrock:GetInferenceProfile
+              - bedrock:GetFoundationModel
+            Resource:
+              - !GetAtt Profile4.InferenceProfileArn
+              - !Sub 'arn:${AWS::Partition}:bedrock:${AWS::Region}::foundation-model/${ModelId4}'
+            Condition:
+              StringEquals:
+                aws:SourceVpce: !Ref BedrockControlEndpointId
+                aws:RequestedRegion: !Ref AWS::Region
+          - !If
+            - CrossRegion
+            - Sid: InvokeAcrossProfileRegions
+              Effect: Allow
+              Action:
+                - bedrock:InvokeModel
+                - bedrock:InvokeModelWithResponseStream
+              Resource:
+                - !Sub 'arn:${AWS::Partition}:bedrock:*::foundation-model/${ModelId4}'
+                - !Sub 'arn:${AWS::Partition}:bedrock:${AWS::Region}::inference-profile/${GeographicBoundary}.${ModelId4}'
+              Condition:
+                StringEquals:
+                  aws:SourceVpce: !Ref BedrockRuntimeEndpointId
+                  aws:RequestedRegion: !Ref AWS::Region
+                ArnLike:
+                  bedrock:GuardrailIdentifier:
+                    - !GetAtt GatewayGuardrail.GuardrailArn
+                    - !Sub '${GatewayGuardrail.GuardrailArn}:*'
+            - !Ref AWS::NoValue
+
+  GatewayAssociation:
+    Type: AWS::EKS::PodIdentityAssociation
+    Properties:
+      ClusterName: !Ref ClusterName
+      Namespace: inference
+      ServiceAccount: model-gateway
+      RoleArn: !GetAtt GatewayRole.Arn
+
+Outputs:
+  BedrockGatewayRoleArn:
+    Value: !GetAtt GatewayRole.Arn
+  BedrockRuntimeEndpointId:
+    Value: !Ref BedrockRuntimeEndpointId
+  BedrockControlEndpointId:
+    Value: !Ref BedrockControlEndpointId
+  DeploymentMode:
+    Value: !Ref DeploymentMode
+  GeographicBoundary:
+    Value: !Ref GeographicBoundary
+  GuardrailArn:
+    Value: !GetAtt GatewayGuardrail.GuardrailArn
+  GuardrailId:
+    Value: !GetAtt GatewayGuardrail.GuardrailId
+  GuardrailVersion:
+    Value: !GetAtt GatewayGuardrailVersion.Version
+  InvocationLogGroupName:
+    Value: !Ref InvocationLogGroup
+  InvocationLoggingRoleArn:
+    Value: !GetAtt InvocationLoggingRole.Arn
+  GatewayNamespace:
+    Value: inference
+  GatewayServiceAccount:
+    Value: model-gateway
+  Model1InferenceProfileArn:
+    Value: !GetAtt Profile1.InferenceProfileArn
+  Model2InferenceProfileArn:
+    Condition: HasModel2
+    Value: !GetAtt Profile2.InferenceProfileArn
+  Model3InferenceProfileArn:
+    Condition: HasModel3
+    Value: !GetAtt Profile3.InferenceProfileArn
+  Model4InferenceProfileArn:
+    Condition: HasModel4
+    Value: !GetAtt Profile4.InferenceProfileArn

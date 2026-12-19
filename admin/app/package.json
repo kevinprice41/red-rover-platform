@@ -1,0 +1,36 @@
+{
+  "name": "@red-rover/admin",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "concurrently -n server,web -c red,cyan \"tsx watch --clear-screen=false src/server/index.ts\" \"vite\"",
+    "start": "tsx src/server/index.ts",
+    "build": "vite build",
+    "check": "tsx src/server/self-check.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@aws-sdk/client-cloudformation": "^3.956.0",
+    "@aws-sdk/client-controltower": "^3.956.0",
+    "@aws-sdk/client-ec2": "^3.1194.0",
+    "@aws-sdk/client-organizations": "^3.956.0",
+    "@aws-sdk/client-s3": "^3.956.0",
+    "@aws-sdk/client-service-catalog": "^3.956.0",
+    "@aws-sdk/client-sts": "^3.956.0",
+    "@aws-sdk/credential-providers": "^3.956.0",
+    "@hono/node-server": "^1.19.9",
+    "hono": "^4.11.4",
+    "react": "^19.2.3",
+    "react-dom": "^19.2.3"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.2",
+    "@types/react": "^19.2.7",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^5.1.2",
+    "concurrently": "^9.2.1",
+    "tsx": "^4.21.0",
+    "typescript": "^5.9.3",
+    "vite": "^7.2.7"
+  }
+}

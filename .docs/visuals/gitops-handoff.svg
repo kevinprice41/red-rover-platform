@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 420" role="img" aria-labelledby="title desc">
+  <title id="title">GitOps handoff</title>
+  <desc id="desc">CloudFormation stops at outputs and secrets. A private runner installs Flux. GitHub Actions publishes images and opens pull requests.</desc>
+  <rect width="1180" height="420" fill="#f4f6f8"/>
+  <text x="40" y="42" font-family="ui-sans-serif, system-ui, sans-serif" font-size="22" font-weight="650" fill="#1b2430">GitOps handoff</text>
+  <text x="40" y="68" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#5b6775">This repository creates the AWS side. It does not apply cluster manifests.</text>
+
+  <rect x="40" y="110" width="240" height="120" rx="8" fill="#1f3b57"/>
+  <text x="60" y="150" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="650" fill="#ffffff">CloudFormation</text>
+  <text x="60" y="174" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#d5e4f2">Private EKS, ECR, ACM,</text>
+  <text x="60" y="194" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#d5e4f2">WAF, Pod Identity, OIDC</text>
+
+  <rect x="320" y="110" width="240" height="120" rx="8" fill="#ffffff" stroke="#c5ced6"/>
+  <text x="340" y="150" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="650" fill="#1b2430">Handoff outputs</text>
+  <text x="340" y="174" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">Cluster, certificates, Web ACL,</text>
+  <text x="340" y="194" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">deploy key, secrets prefix</text>
+
+  <rect x="600" y="110" width="240" height="120" rx="8" fill="#24543a"/>
+  <text x="620" y="150" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="650" fill="#ffffff">Private runner</text>
+  <text x="620" y="174" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#d7eadc">Installs pinned Flux</text>
+  <text x="620" y="194" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#d7eadc">Seeds the deploy key</text>
+
+  <rect x="880" y="110" width="260" height="120" rx="8" fill="#eef6f1" stroke="#b7c3ce"/>
+  <text x="900" y="150" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="650" fill="#1b2430">red-rover-gitops</text>
+  <text x="900" y="174" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">Hostnames, ARNs, Ingress,</text>
+  <text x="900" y="194" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">Keycloak, gateway, products</text>
+
+  <path d="M280 170 H320" stroke="#5b6775" stroke-width="2"/>
+  <path d="M560 170 H600" stroke="#5b6775" stroke-width="2"/>
+  <path d="M840 170 H880" stroke="#5b6775" stroke-width="2"/>
+
+  <rect x="40" y="270" width="340" height="110" rx="8" fill="#ffffff" stroke="#c5ced6"/>
+  <text x="60" y="302" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="650" fill="#1b2430">This repository owns</text>
+  <text x="60" y="330" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">AWS resources and IAM associations</text>
+  <text x="60" y="350" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">ServiceAccount names must match</text>
+
+  <rect x="420" y="270" width="340" height="110" rx="8" fill="#ffffff" stroke="#c5ced6"/>
+  <text x="440" y="302" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="650" fill="#1b2430">GitOps repository owns</text>
+  <text x="440" y="330" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">Flux, LBC Deployment, Ingress</text>
+  <text x="440" y="350" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">Keycloak, model gateway, products</text>
+
+  <rect x="800" y="270" width="340" height="110" rx="8" fill="#ffffff" stroke="#c5ced6"/>
+  <text x="820" y="302" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="650" fill="#1b2430">GitHub Actions</text>
+  <text x="820" y="330" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">Publishes a digest to tenant ECR</text>
+  <text x="820" y="350" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">Opens a promotion pull request</text>
+</svg>

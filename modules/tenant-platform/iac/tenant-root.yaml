@@ -1,0 +1,418 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Red Rover tenant-platform root — network and per-tenant document store (Phase A). The configuration store is account-root.
+Parameters:
+  ClientId:
+    Type: String
+    AllowedPattern: '^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$'
+  EnvironmentId:
+    Type: String
+    AllowedPattern: '^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$'
+  VpcCidr:
+    Type: String
+    AllowedPattern: '([0-9]{1,3}\.){2}0\.0/16'
+  ZoneA:
+    Type: AWS::EC2::AvailabilityZone::Name
+  ZoneB:
+    Type: AWS::EC2::AvailabilityZone::Name
+  S3PrefixListId:
+    Type: String
+  FlowLogBucketArn:
+    Type: String
+  ExposureMode:
+    Type: String
+    Default: private
+    AllowedValues: [private, public-edge, public-gateway]
+  NetworkName:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^[a-z0-9][a-z0-9-]{0,16}[a-z0-9]$'
+  WorkloadPort:
+    Type: Number
+    Default: 443
+    MinValue: 1
+    MaxValue: 65535
+  CustomerGatewayIp:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^([0-9]{1,3}\.){3}[0-9]{1,3}$'
+  CustomerGatewayBgpAsn:
+    Type: Number
+    Default: 65000
+  VpnGatewayAsn:
+    Type: Number
+    Default: 64512
+  VpnRouting:
+    Type: String
+    Default: bgp
+    AllowedValues: [bgp, static]
+  VpnDestinationCidr:
+    Type: String
+    Default: ''
+  VpnDestinationCidrExtra:
+    Type: String
+    Default: ''
+  DirectConnectGatewayId:
+    Type: String
+    Default: ''
+  DirectConnectAcceptRoleArn:
+    Type: String
+    Default: ''
+  HybridClientCidr:
+    Type: String
+    Default: ''
+  EnableHybridDns:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['true', 'false']
+  EnableNat:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['true', 'false']
+    Description: NAT gateways in the edge subnets for the application tier. Requires a public gateway. Data tier stays without a default route.
+  SecondVpcCidr:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|([0-9]{1,3}\.){2}0\.0/16'
+    Description: Optional second network. Peered to the first. Empty leaves it off.
+  SecondExposureMode:
+    Type: String
+    Default: private
+    AllowedValues: [private, public-edge, public-gateway]
+  SecondNetworkName:
+    Type: String
+    Default: internal
+    AllowedPattern: '^[a-z0-9][a-z0-9-]{0,16}[a-z0-9]$'
+  SecondWorkloadPort:
+    Type: Number
+    Default: 443
+  SecondCustomerGatewayIp:
+    Type: String
+    Default: ''
+  SecondCustomerGatewayBgpAsn:
+    Type: Number
+    Default: 65000
+  SecondVpnGatewayAsn:
+    Type: Number
+    Default: 64513
+  SecondVpnRouting:
+    Type: String
+    Default: bgp
+    AllowedValues: [bgp, static]
+  SecondVpnDestinationCidr:
+    Type: String
+    Default: ''
+  SecondVpnDestinationCidrExtra:
+    Type: String
+    Default: ''
+  SecondDirectConnectGatewayId:
+    Type: String
+    Default: ''
+  SecondDirectConnectAcceptRoleArn:
+    Type: String
+    Default: ''
+  SecondHybridClientCidr:
+    Type: String
+    Default: ''
+  SecondEnableHybridDns:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['true', 'false']
+  SecondEnableNat:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['true', 'false']
+  EnableBedrock:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['true', 'false']
+    Description: Create the Bedrock Runtime and control-plane interface endpoints in the workload VPC.
+  BedrockFips:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['true', 'false']
+    Description: Use FIPS Bedrock endpoint service names. Only in Regions that publish them.
+  TrustedProductAccountId:
+    Type: String
+    Default: ''
+    AllowedPattern: '^([0-9]{12})?$'
+    Description: Usually empty; product runs in this tenant account
+  TenantKeyArn:
+    Type: String
+    Description: Secrets Manager CMK from account-root. Identity and GitOps secrets use this key.
+  SecretsPrefix:
+    Type: String
+    Description: Secrets Manager prefix from account-root.
+  NetworkTemplateUrl:
+    Type: String
+    AllowedPattern: 'https://.+'
+  DocumentStoreTemplateUrl:
+    Type: String
+    AllowedPattern: 'https://.+'
+  AccountBaselineTemplateUrl:
+    Type: String
+    AllowedPattern: 'https://.+'
+  AlertEmail:
+    Type: String
+    Default: ''
+    Description: Monthly budget notifications. Empty skips the budget.
+  MonthlyBudgetUsd:
+    Type: Number
+    Default: 1000
+  OrganizationDelegatedSecurity:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['true', 'false']
+  IncludeManagementEvents:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['true', 'false']
+    Description: true only for a customer-owned account with no organization trail.
+Rules:
+  SecondCidrDistinct:
+    RuleCondition: !Not [!Equals [!Ref SecondVpcCidr, '']]
+    Assertions:
+      - Assert: !Not [!Equals [!Ref SecondVpcCidr, !Ref VpcCidr]]
+        AssertDescription: The second network needs its own /16.
+Conditions:
+  Bedrock: !Equals [!Ref EnableBedrock, 'true']
+  HasSecondNetwork: !Not [!Equals [!Ref SecondVpcCidr, '']]
+  HasVpn: !Not [!Equals [!Ref CustomerGatewayIp, '']]
+  HasDirectConnect: !Not [!Equals [!Ref DirectConnectGatewayId, '']]
+  SecondHasVpn: !And
+    - !Condition HasSecondNetwork
+    - !Not [!Equals [!Ref SecondCustomerGatewayIp, '']]
+  SecondHasDirectConnect: !And
+    - !Condition HasSecondNetwork
+    - !Not [!Equals [!Ref SecondDirectConnectGatewayId, '']]
+Resources:
+  Network:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: !Ref NetworkTemplateUrl
+      TimeoutInMinutes: 60
+      Parameters:
+        ClientId: !Ref ClientId
+        EnvironmentId: !Ref EnvironmentId
+        VpcCidr: !Ref VpcCidr
+        ZoneA: !Ref ZoneA
+        ZoneB: !Ref ZoneB
+        S3PrefixListId: !Ref S3PrefixListId
+        FlowLogBucketArn: !Ref FlowLogBucketArn
+        ExposureMode: !Ref ExposureMode
+        NetworkName: !Ref NetworkName
+        WorkloadPort: !Ref WorkloadPort
+        EnableBedrock: !Ref EnableBedrock
+        BedrockFips: !Ref BedrockFips
+        CustomerGatewayIp: !Ref CustomerGatewayIp
+        CustomerGatewayBgpAsn: !Ref CustomerGatewayBgpAsn
+        VpnGatewayAsn: !Ref VpnGatewayAsn
+        VpnRouting: !Ref VpnRouting
+        VpnDestinationCidr: !Ref VpnDestinationCidr
+        VpnDestinationCidrExtra: !Ref VpnDestinationCidrExtra
+        DirectConnectGatewayId: !Ref DirectConnectGatewayId
+        DirectConnectAcceptRoleArn: !Ref DirectConnectAcceptRoleArn
+        HybridClientCidr: !Ref HybridClientCidr
+        EnableHybridDns: !Ref EnableHybridDns
+        EnableNat: !Ref EnableNat
+  AdditionalNetwork:
+    Type: AWS::CloudFormation::Stack
+    Condition: HasSecondNetwork
+    Properties:
+      TemplateURL: !Ref NetworkTemplateUrl
+      TimeoutInMinutes: 60
+      Parameters:
+        ClientId: !Ref ClientId
+        EnvironmentId: !Ref EnvironmentId
+        NetworkName: !Ref SecondNetworkName
+        VpcCidr: !Ref SecondVpcCidr
+        ZoneA: !Ref ZoneA
+        ZoneB: !Ref ZoneB
+        S3PrefixListId: !Ref S3PrefixListId
+        FlowLogBucketArn: !Ref FlowLogBucketArn
+        ExposureMode: !Ref SecondExposureMode
+        WorkloadPort: !Ref SecondWorkloadPort
+        EnableBedrock: 'false'
+        BedrockFips: 'false'
+        CustomerGatewayIp: !Ref SecondCustomerGatewayIp
+        CustomerGatewayBgpAsn: !Ref SecondCustomerGatewayBgpAsn
+        VpnGatewayAsn: !Ref SecondVpnGatewayAsn
+        VpnRouting: !Ref SecondVpnRouting
+        VpnDestinationCidr: !Ref SecondVpnDestinationCidr
+        VpnDestinationCidrExtra: !Ref SecondVpnDestinationCidrExtra
+        DirectConnectGatewayId: !Ref SecondDirectConnectGatewayId
+        DirectConnectAcceptRoleArn: !Ref SecondDirectConnectAcceptRoleArn
+        HybridClientCidr: !Ref SecondHybridClientCidr
+        EnableHybridDns: !Ref SecondEnableHybridDns
+        EnableNat: !Ref SecondEnableNat
+        PeerVpcId: !GetAtt Network.Outputs.VpcId
+        PeerVpcCidr: !Ref VpcCidr
+        PeerWorkloadRouteTableId: !GetAtt Network.Outputs.WorkloadRouteTableId
+        PeerWorkloadRouteTableIdB: !GetAtt Network.Outputs.WorkloadRouteTableIdB
+        PeerWorkloadGroupId: !GetAtt Network.Outputs.EndpointClientGroupId
+  DocumentStore:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: !Ref DocumentStoreTemplateUrl
+      TimeoutInMinutes: 45
+      Parameters:
+        ClientId: !Ref ClientId
+        EnvironmentId: !Ref EnvironmentId
+        TrustedProductAccountId: !Ref TrustedProductAccountId
+        S3EndpointId: !GetAtt Network.Outputs.S3EndpointId
+  AccountBaseline:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: !Ref AccountBaselineTemplateUrl
+      TimeoutInMinutes: 45
+      Parameters:
+        ClientId: !Ref ClientId
+        EnvironmentId: !Ref EnvironmentId
+        VpcId: !GetAtt Network.Outputs.VpcId
+        AdditionalVpcId: !If
+          - HasSecondNetwork
+          - !GetAtt AdditionalNetwork.Outputs.VpcId
+          - ''
+        EnvironmentBucketArn: !GetAtt DocumentStore.Outputs.FoundationDocsBucketArn
+        DesignAssetsBucketArn: !GetAtt DocumentStore.Outputs.ProductDocumentsBucketArn
+        AlertEmail: !Ref AlertEmail
+        MonthlyBudgetUsd: !Ref MonthlyBudgetUsd
+        OrganizationDelegatedSecurity: !Ref OrganizationDelegatedSecurity
+        IncludeManagementEvents: !Ref IncludeManagementEvents
+Outputs:
+  Installation:
+    Value: !Ref AWS::StackId
+  ClientId:
+    Value: !Ref ClientId
+  EnvironmentId:
+    Value: !Ref EnvironmentId
+  ExposureMode:
+    Value: !Ref ExposureMode
+  VpcId:
+    Value: !GetAtt Network.Outputs.VpcId
+  WorkloadSubnetIds:
+    Value: !GetAtt Network.Outputs.WorkloadSubnetIds
+  EndpointSubnetIds:
+    Value: !GetAtt Network.Outputs.EndpointSubnetIds
+  DataSubnetIds:
+    Value: !GetAtt Network.Outputs.DataSubnetIds
+  PublicEdgeSubnetIds:
+    Value: !GetAtt Network.Outputs.PublicEdgeSubnetIds
+  EndpointClientGroupId:
+    Value: !GetAtt Network.Outputs.EndpointClientGroupId
+  EdgeGroupId:
+    Value: !GetAtt Network.Outputs.EdgeGroupId
+  InternalEdgeGroupId:
+    Value: !GetAtt Network.Outputs.InternalEdgeGroupId
+  WorkloadRouteTableId:
+    Value: !GetAtt Network.Outputs.WorkloadRouteTableId
+  WorkloadRouteTableIdB:
+    Value: !GetAtt Network.Outputs.WorkloadRouteTableIdB
+  DataRouteTableId:
+    Value: !GetAtt Network.Outputs.DataRouteTableId
+  EnableNat:
+    Value: !Ref EnableNat
+  WorkloadPort:
+    Value: !Ref WorkloadPort
+  VpnConnectionId:
+    Condition: HasVpn
+    Value: !GetAtt Network.Outputs.VpnConnectionId
+  DirectConnectAssociationId:
+    Condition: HasDirectConnect
+    Value: !GetAtt Network.Outputs.DirectConnectAssociationId
+  SecondVpcId:
+    Condition: HasSecondNetwork
+    Value: !GetAtt AdditionalNetwork.Outputs.VpcId
+  SecondExposureMode:
+    Condition: HasSecondNetwork
+    Value: !GetAtt AdditionalNetwork.Outputs.ExposureMode
+  SecondWorkloadSubnetIds:
+    Condition: HasSecondNetwork
+    Value: !GetAtt AdditionalNetwork.Outputs.WorkloadSubnetIds
+  SecondPublicEdgeSubnetIds:
+    Condition: HasSecondNetwork
+    Value: !GetAtt AdditionalNetwork.Outputs.PublicEdgeSubnetIds
+  SecondEndpointClientGroupId:
+    Condition: HasSecondNetwork
+    Value: !GetAtt AdditionalNetwork.Outputs.EndpointClientGroupId
+  SecondEdgeGroupId:
+    Condition: HasSecondNetwork
+    Value: !GetAtt AdditionalNetwork.Outputs.EdgeGroupId
+  SecondInternalEdgeGroupId:
+    Condition: HasSecondNetwork
+    Value: !GetAtt AdditionalNetwork.Outputs.InternalEdgeGroupId
+  SecondWorkloadRouteTableId:
+    Condition: HasSecondNetwork
+    Value: !GetAtt AdditionalNetwork.Outputs.WorkloadRouteTableId
+  SecondVpnConnectionId:
+    Condition: SecondHasVpn
+    Value: !GetAtt AdditionalNetwork.Outputs.VpnConnectionId
+  SecondDirectConnectAssociationId:
+    Condition: SecondHasDirectConnect
+    Value: !GetAtt AdditionalNetwork.Outputs.DirectConnectAssociationId
+  EndpointGroupId:
+    Value: !GetAtt Network.Outputs.EndpointGroupId
+  DataGroupId:
+    Value: !GetAtt Network.Outputs.DataGroupId
+  S3EndpointId:
+    Value: !GetAtt Network.Outputs.S3EndpointId
+  SecretsEndpointId:
+    Value: !GetAtt Network.Outputs.SecretsEndpointId
+  SsmEndpointId:
+    Value: !GetAtt Network.Outputs.SsmEndpointId
+  EcrApiEndpointId:
+    Value: !GetAtt Network.Outputs.EcrApiEndpointId
+  EcrDkrEndpointId:
+    Value: !GetAtt Network.Outputs.EcrDkrEndpointId
+  EksEndpointId:
+    Value: !GetAtt Network.Outputs.EksEndpointId
+  EksAuthEndpointId:
+    Value: !GetAtt Network.Outputs.EksAuthEndpointId
+  Ec2EndpointId:
+    Value: !GetAtt Network.Outputs.Ec2EndpointId
+  StsEndpointId:
+    Value: !GetAtt Network.Outputs.StsEndpointId
+  ElasticLoadBalancingEndpointId:
+    Value: !GetAtt Network.Outputs.ElasticLoadBalancingEndpointId
+  TenantKeyArn:
+    Value: !Ref TenantKeyArn
+  SecretsPrefix:
+    Value: !Ref SecretsPrefix
+  FoundationDocsBucketName:
+    Value: !GetAtt DocumentStore.Outputs.FoundationDocsBucketName
+  FoundationDocsBucketArn:
+    Value: !GetAtt DocumentStore.Outputs.FoundationDocsBucketArn
+  ProductDocumentsBucketName:
+    Value: !GetAtt DocumentStore.Outputs.ProductDocumentsBucketName
+  DataTrailArn:
+    Value: !GetAtt AccountBaseline.Outputs.DataTrailArn
+  BackupVaultName:
+    Value: !GetAtt AccountBaseline.Outputs.BackupVaultName
+  AccessAnalyzerArn:
+    Value: !GetAtt AccountBaseline.Outputs.AccessAnalyzerArn
+  ProductDocumentsBucketArn:
+    Value: !GetAtt DocumentStore.Outputs.ProductDocumentsBucketArn
+  DocumentsKeyArn:
+    Value: !GetAtt DocumentStore.Outputs.DocumentsKeyArn
+  FoundationDocsPublisherRoleArn:
+    Value: !GetAtt DocumentStore.Outputs.FoundationDocsPublisherRoleArn
+  FoundationDocsReaderRoleArn:
+    Value: !GetAtt DocumentStore.Outputs.FoundationDocsReaderRoleArn
+  ProductDocumentServiceRoleArn:
+    Value: !GetAtt DocumentStore.Outputs.ProductDocumentServiceRoleArn
+  DocumentStoreAdminRoleArn:
+    Value: !GetAtt DocumentStore.Outputs.DocumentStoreAdminRoleArn
+  KnowledgeQueueUrl:
+    Value: !GetAtt DocumentStore.Outputs.KnowledgeQueueUrl
+  KnowledgeQueueArn:
+    Value: !GetAtt DocumentStore.Outputs.KnowledgeQueueArn
+  KnowledgeDeadLetterQueueArn:
+    Value: !GetAtt DocumentStore.Outputs.KnowledgeDeadLetterQueueArn
+  BedrockRuntimeEndpointId:
+    Condition: Bedrock
+    Value: !GetAtt Network.Outputs.BedrockRuntimeEndpointId
+  BedrockControlEndpointId:
+    Condition: Bedrock
+    Value: !GetAtt Network.Outputs.BedrockControlEndpointId
+  BedrockFips:
+    Condition: Bedrock
+    Value: !GetAtt Network.Outputs.BedrockFips

@@ -1,0 +1,62 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Red Rover tenant ACM certificate for public app hostname (DNS validation)
+Parameters:
+  ClientId:
+    Type: String
+    AllowedPattern: '^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$'
+  EnvironmentId:
+    Type: String
+    AllowedPattern: '^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$'
+  AppHostname:
+    Type: String
+    Description: Primary name on the certificate (e.g. app.nonprod.acme.platform.example)
+    AllowedPattern: '^[a-z0-9][a-z0-9.-]+[a-z0-9]$'
+  AuthHostname:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^[a-z0-9][a-z0-9.-]+[a-z0-9]$'
+    Description: Added as a subject alternative name when identity is on. Same public zone.
+  PublicHostedZoneId:
+    Type: String
+    Description: Route 53 public hosted zone ID used for ACM DNS validation
+    AllowedPattern: '^Z[A-Z0-9]+$'
+Conditions:
+  HasAuthHostname: !Not [!Equals [!Ref AuthHostname, '']]
+Resources:
+  AppCertificate:
+    Type: AWS::CertificateManager::Certificate
+    Properties:
+      DomainName: !Ref AppHostname
+      SubjectAlternativeNames: !If
+        - HasAuthHostname
+        - - !Ref AuthHostname
+        - !Ref AWS::NoValue
+      ValidationMethod: DNS
+      DomainValidationOptions:
+        - DomainName: !Ref AppHostname
+          HostedZoneId: !Ref PublicHostedZoneId
+        - !If
+          - HasAuthHostname
+          - DomainName: !Ref AuthHostname
+            HostedZoneId: !Ref PublicHostedZoneId
+          - !Ref AWS::NoValue
+      Tags:
+        - Key: red-rover:clientId
+          Value: !Ref ClientId
+        - Key: red-rover:environmentId
+          Value: !Ref EnvironmentId
+        - Key: Name
+          Value: !Sub 'red-rover-${ClientId}-${EnvironmentId}-app'
+
+Outputs:
+  ClientId:
+    Value: !Ref ClientId
+  EnvironmentId:
+    Value: !Ref EnvironmentId
+  AppHostname:
+    Value: !Ref AppHostname
+  CertificateArn:
+    Value: !Ref AppCertificate
+  AuthHostname:
+    Condition: HasAuthHostname
+    Value: !Ref AuthHostname

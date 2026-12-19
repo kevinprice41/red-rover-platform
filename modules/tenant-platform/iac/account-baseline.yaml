@@ -1,0 +1,359 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Red Rover account baseline — public-access block, data-event trail, detection, backup, and budget
+Parameters:
+  ClientId:
+    Type: String
+    AllowedPattern: '^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$'
+  EnvironmentId:
+    Type: String
+    AllowedPattern: '^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$'
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+  AdditionalVpcId:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^vpc-[0-9a-f]+$'
+    Description: Second VPC. Query logging is associated here when this environment has two networks.
+  EnvironmentBucketArn:
+    Type: String
+    Description: Environment object store (foundation-docs bucket today)
+  DesignAssetsBucketArn:
+    Type: String
+    Description: Design-assets object store (product-documents bucket today)
+  AlertEmail:
+    Type: String
+    Default: ''
+    Description: Budget notification address. Empty skips the budget.
+  MonthlyBudgetUsd:
+    Type: Number
+    Default: 1000
+  OrganizationDelegatedSecurity:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['true', 'false']
+    Description: true when the audit account is already the GuardDuty, Security Hub, and Inspector delegated admin
+  IncludeManagementEvents:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['true', 'false']
+    Description: true for a customer-owned account that has no organization trail. Vended accounts leave this false.
+Conditions:
+  LocalSecurity: !Equals [!Ref OrganizationDelegatedSecurity, 'false']
+  HasBudgetEmail: !Not [!Equals [!Ref AlertEmail, '']]
+  RecordManagement: !Equals [!Ref IncludeManagementEvents, 'true']
+  HasAdditionalVpc: !Not [!Equals [!Ref AdditionalVpcId, '']]
+Resources:
+  AccountPublicAccessBlock:
+    Type: AWS::S3::AccountPublicAccessBlock
+    Properties:
+      BlockPublicAcls: true
+      BlockPublicPolicy: true
+      IgnorePublicAcls: true
+      RestrictPublicBuckets: true
+
+  AccessAnalyzer:
+    Type: AWS::AccessAnalyzer::Analyzer
+    Properties:
+      AnalyzerName: !Sub 'red-rover-${ClientId}-${EnvironmentId}'
+      Type: ACCOUNT
+      Tags:
+        - Key: red-rover:clientId
+          Value: !Ref ClientId
+        - Key: red-rover:environmentId
+          Value: !Ref EnvironmentId
+
+  GuardDutyDetector:
+    Type: AWS::GuardDuty::Detector
+    Condition: LocalSecurity
+    Properties:
+      Enable: true
+      FindingPublishingFrequency: FIFTEEN_MINUTES
+      Features:
+        - Name: S3_DATA_EVENTS
+          Status: ENABLED
+        - Name: EKS_AUDIT_LOGS
+          Status: ENABLED
+        - Name: EBS_MALWARE_PROTECTION
+          Status: ENABLED
+
+  SecurityHub:
+    Type: AWS::SecurityHub::Hub
+    Condition: LocalSecurity
+    Properties:
+      EnableDefaultStandards: false
+      Tags:
+        red-rover:clientId: !Ref ClientId
+        red-rover:environmentId: !Ref EnvironmentId
+
+  FoundationalStandard:
+    Type: AWS::SecurityHub::Standard
+    Condition: LocalSecurity
+    DependsOn: SecurityHub
+    Properties:
+      StandardsArn: !Sub 'arn:${AWS::Partition}:securityhub:${AWS::Region}::standards/aws-foundational-security-best-practices/v/1.0.0'
+
+  Inspector:
+    Type: AWS::InspectorV2::Enabler
+    Condition: LocalSecurity
+    Properties:
+      AccountIds:
+        - !Ref AWS::AccountId
+      ResourceTypes:
+        - EC2
+        - ECR
+
+  TrailKey:
+    Type: AWS::KMS::Key
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Description: !Sub 'Red Rover data-event trail (${ClientId}/${EnvironmentId})'
+      EnableKeyRotation: true
+      KeyPolicy:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: EnableRootAccountAdmin
+            Effect: Allow
+            Principal:
+              AWS: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:root'
+            Action: 'kms:*'
+            Resource: '*'
+          - Sid: AllowCloudTrail
+            Effect: Allow
+            Principal:
+              Service: cloudtrail.amazonaws.com
+            Action:
+              - kms:GenerateDataKey*
+              - kms:DescribeKey
+            Resource: '*'
+            Condition:
+              StringEquals:
+                aws:SourceArn: !Sub 'arn:${AWS::Partition}:cloudtrail:${AWS::Region}:${AWS::AccountId}:trail/red-rover-${ClientId}-${EnvironmentId}-data'
+              StringLike:
+                kms:EncryptionContext:aws:cloudtrail:arn: !Sub 'arn:${AWS::Partition}:cloudtrail:*:${AWS::AccountId}:trail/*'
+
+  TrailLogs:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      VersioningConfiguration:
+        Status: Enabled
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - BucketKeyEnabled: true
+            ServerSideEncryptionByDefault:
+              SSEAlgorithm: aws:kms
+              KMSMasterKeyID: !GetAtt TrailKey.Arn
+      Tags:
+        - Key: red-rover:clientId
+          Value: !Ref ClientId
+        - Key: red-rover:environmentId
+          Value: !Ref EnvironmentId
+        - Key: Purpose
+          Value: cloudtrail-data-events
+
+  TrailLogsPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref TrailLogs
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: CloudTrailAclCheck
+            Effect: Allow
+            Principal:
+              Service: cloudtrail.amazonaws.com
+            Action: s3:GetBucketAcl
+            Resource: !GetAtt TrailLogs.Arn
+            Condition:
+              StringEquals:
+                aws:SourceArn: !Sub 'arn:${AWS::Partition}:cloudtrail:${AWS::Region}:${AWS::AccountId}:trail/red-rover-${ClientId}-${EnvironmentId}-data'
+          - Sid: CloudTrailWrite
+            Effect: Allow
+            Principal:
+              Service: cloudtrail.amazonaws.com
+            Action: s3:PutObject
+            Resource: !Sub '${TrailLogs.Arn}/AWSLogs/${AWS::AccountId}/*'
+            Condition:
+              StringEquals:
+                s3:x-amz-acl: bucket-owner-full-control
+                aws:SourceArn: !Sub 'arn:${AWS::Partition}:cloudtrail:${AWS::Region}:${AWS::AccountId}:trail/red-rover-${ClientId}-${EnvironmentId}-data'
+          - Sid: RequireTLS
+            Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource:
+              - !GetAtt TrailLogs.Arn
+              - !Sub '${TrailLogs.Arn}/*'
+            Condition:
+              Bool:
+                aws:SecureTransport: 'false'
+
+  DataTrail:
+    Type: AWS::CloudTrail::Trail
+    DependsOn: TrailLogsPolicy
+    Properties:
+      TrailName: !Sub 'red-rover-${ClientId}-${EnvironmentId}-data'
+      S3BucketName: !Ref TrailLogs
+      KMSKeyId: !GetAtt TrailKey.Arn
+      IsLogging: true
+      EnableLogFileValidation: true
+      IsMultiRegionTrail: !If [RecordManagement, true, false]
+      IncludeGlobalServiceEvents: !If [RecordManagement, true, false]
+      EventSelectors:
+        - ReadWriteType: All
+          IncludeManagementEvents: !If [RecordManagement, true, false]
+          DataResources:
+            - Type: AWS::S3::Object
+              Values:
+                - !Sub '${EnvironmentBucketArn}/'
+                - !Sub '${DesignAssetsBucketArn}/'
+            - Type: AWS::SecretsManager::Secret
+              Values:
+                - !Sub 'arn:${AWS::Partition}:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:/red-rover/${ClientId}/${EnvironmentId}/'
+
+  DnsQueryLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/red-rover/${ClientId}/${EnvironmentId}/dns'
+      RetentionInDays: 90
+
+  DnsQueryLogPolicy:
+    Type: AWS::Logs::ResourcePolicy
+    Properties:
+      PolicyName: !Sub 'red-rover-${ClientId}-${EnvironmentId}-dns'
+      PolicyDocument: !Sub
+        - |
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Principal": { "Service": "route53resolver.amazonaws.com" },
+                "Action": ["logs:CreateLogStream", "logs:PutLogEvents"],
+                "Resource": "${LogGroupArn}:*"
+              }
+            ]
+          }
+        - LogGroupArn: !GetAtt DnsQueryLogGroup.Arn
+
+  DnsQueryLogging:
+    Type: AWS::Route53Resolver::ResolverQueryLoggingConfig
+    DependsOn: DnsQueryLogPolicy
+    Properties:
+      Name: !Sub 'red-rover-${ClientId}-${EnvironmentId}'
+      DestinationArn: !GetAtt DnsQueryLogGroup.Arn
+
+  DnsQueryLoggingAssociation:
+    Type: AWS::Route53Resolver::ResolverQueryLoggingConfigAssociation
+    Properties:
+      ResolverQueryLogConfigId: !GetAtt DnsQueryLogging.Id
+      ResourceId: !Ref VpcId
+  DnsQueryLoggingAssociationAdditional:
+    Type: AWS::Route53Resolver::ResolverQueryLoggingConfigAssociation
+    Condition: HasAdditionalVpc
+    Properties:
+      ResolverQueryLogConfigId: !GetAtt DnsQueryLogging.Id
+      ResourceId: !Ref AdditionalVpcId
+
+  BackupRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub 'Red RoverBackup-${ClientId}-${EnvironmentId}'
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: backup.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub 'arn:${AWS::Partition}:iam::aws:policy/service-role/AWSBackupServiceRolePolicyForBackup'
+        - !Sub 'arn:${AWS::Partition}:iam::aws:policy/AWSBackupServiceRolePolicyForS3Backup'
+        - !Sub 'arn:${AWS::Partition}:iam::aws:policy/AWSBackupServiceRolePolicyForS3Restore'
+
+  BackupVault:
+    Type: AWS::Backup::BackupVault
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BackupVaultName: !Sub 'red-rover-${ClientId}-${EnvironmentId}'
+      BackupVaultTags:
+        red-rover:clientId: !Ref ClientId
+        red-rover:environmentId: !Ref EnvironmentId
+
+  # Daily vault in this Region (recovery mode az). Cross-Region copy is specified
+  # in disaster-recovery/design.md and is not a rule in this template yet.
+  BackupPlan:
+    Type: AWS::Backup::BackupPlan
+    Properties:
+      BackupPlan:
+        BackupPlanName: !Sub 'red-rover-${ClientId}-${EnvironmentId}-daily'
+        BackupPlanRule:
+          - RuleName: Daily
+            TargetBackupVault: !Ref BackupVault
+            ScheduleExpression: cron(0 5 * * ? *)
+            StartWindowMinutes: 60
+            CompletionWindowMinutes: 180
+            Lifecycle:
+              DeleteAfterDays: 35
+      BackupPlanTags:
+        red-rover:clientId: !Ref ClientId
+        red-rover:environmentId: !Ref EnvironmentId
+
+  BackupSelection:
+    Type: AWS::Backup::BackupSelection
+    Properties:
+      BackupPlanId: !Ref BackupPlan
+      BackupSelection:
+        SelectionName: daily-tagged
+        IamRoleArn: !GetAtt BackupRole.Arn
+        ListOfTags:
+          - ConditionType: STRINGEQUALS
+            ConditionKey: red-rover:backup
+            ConditionValue: daily
+
+  Budget:
+    Type: AWS::Budgets::Budget
+    Condition: HasBudgetEmail
+    Properties:
+      Budget:
+        BudgetName: !Sub 'red-rover-${ClientId}-${EnvironmentId}'
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit:
+          Amount: !Ref MonthlyBudgetUsd
+          Unit: USD
+      NotificationsWithSubscribers:
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            Threshold: 80
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref AlertEmail
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            Threshold: 100
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref AlertEmail
+
+Outputs:
+  AccessAnalyzerArn:
+    Value: !GetAtt AccessAnalyzer.Arn
+  DataTrailArn:
+    Value: !GetAtt DataTrail.Arn
+  BackupVaultName:
+    Value: !Ref BackupVault
+  DnsQueryLogGroupName:
+    Value: !Ref DnsQueryLogGroup

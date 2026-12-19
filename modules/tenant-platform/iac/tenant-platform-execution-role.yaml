@@ -1,0 +1,129 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: CloudFormation execution role for Red Rover tenant-platform, edge, and EKS releases
+Parameters:
+  RoleName:
+    Type: String
+    Default: RedRoverTenantPlatformExecution
+Resources:
+  ExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Ref RoleName
+      Description: Pass to CloudFormation when deploying tenant-root / edge-root / eks-root / bedrock
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: cloudformation.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: TenantPlatformStackPermissions
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: Networking
+                Effect: Allow
+                Action:
+                  - ec2:*
+                  - logs:*
+                Resource: '*'
+              - Sid: CryptoSecretsDnsAcm
+                Effect: Allow
+                Action:
+                  - kms:*
+                  - secretsmanager:*
+                  - route53:*
+                  - acm:*
+                  - cognito-idp:*
+                Resource: '*'
+              - Sid: TenantParameters
+                Effect: Allow
+                Action:
+                  - ssm:PutParameter
+                  - ssm:DeleteParameter
+                  - ssm:GetParameter
+                  - ssm:GetParameters
+                  - ssm:GetParametersByPath
+                  - ssm:AddTagsToResource
+                  - ssm:RemoveTagsFromResource
+                  - ssm:ListTagsForResource
+                  - ssm:LabelParameterVersion
+                Resource: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/red-rover/*'
+              - Sid: DescribeTenantParameters
+                Effect: Allow
+                Action:
+                  - ssm:DescribeParameters
+                Resource: '*'
+              - Sid: EdgeWafShield
+                Effect: Allow
+                Action:
+                  - wafv2:*
+                  - shield:*
+                  - logs:*
+                Resource: '*'
+              - Sid: OptionalNetworkAndInference
+                Effect: Allow
+                Action:
+                  - network-firewall:*
+                  - directconnect:*
+                  - route53resolver:*
+                  - acm-pca:*
+                  - bedrock:*
+                Resource: '*'
+              - Sid: AccountSecurityBaseline
+                Effect: Allow
+                Action:
+                  - cloudtrail:*
+                  - cloudwatch:*
+                  - guardduty:*
+                  - securityhub:*
+                  - access-analyzer:*
+                  - inspector2:*
+                  - config:*
+                  - s3control:PutPublicAccessBlock
+                  - s3control:GetPublicAccessBlock
+                  - ec2:EnableEbsEncryptionByDefault
+                  - ec2:GetEbsEncryptionByDefault
+                  - ec2:ModifyInstanceMetadataDefaults
+                  - ec2:GetInstanceMetadataDefaults
+                  - sns:*
+                Resource: '*'
+              - Sid: EksEcrElb
+                Effect: Allow
+                Action:
+                  - eks:*
+                  - ecr:*
+                  - elasticloadbalancing:*
+                  - autoscaling:*
+                  - application-autoscaling:*
+                Resource: '*'
+              - Sid: NestedStacksIamS3
+                Effect: Allow
+                Action:
+                  - cloudformation:*
+                  - iam:CreateRole
+                  - iam:DeleteRole
+                  - iam:GetRole
+                  - iam:UpdateAssumeRolePolicy
+                  - iam:PutRolePolicy
+                  - iam:DeleteRolePolicy
+                  - iam:GetRolePolicy
+                  - iam:TagRole
+                  - iam:UntagRole
+                  - iam:ListRolePolicies
+                  - iam:ListAttachedRolePolicies
+                  - iam:AttachRolePolicy
+                  - iam:DetachRolePolicy
+                  - iam:PassRole
+                  - iam:CreateInstanceProfile
+                  - iam:DeleteInstanceProfile
+                  - iam:AddRoleToInstanceProfile
+                  - iam:RemoveRoleFromInstanceProfile
+                  - iam:GetInstanceProfile
+                  - iam:CreateServiceLinkedRole
+                  - s3:*
+                Resource: '*'
+Outputs:
+  ExecutionRoleArn:
+    Value: !GetAtt ExecutionRole.Arn

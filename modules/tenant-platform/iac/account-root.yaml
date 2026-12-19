@@ -1,0 +1,59 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Red Rover account configuration store — Secrets Manager and Parameter Store for one customer environment
+Parameters:
+  ClientId:
+    Type: String
+    AllowedPattern: '^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$'
+  EnvironmentId:
+    Type: String
+    AllowedPattern: '^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$'
+  CryptoTemplateUrl:
+    Type: String
+    AllowedPattern: 'https://.+'
+  ParametersTemplateUrl:
+    Type: String
+    AllowedPattern: 'https://.+'
+Resources:
+  Crypto:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: !Ref CryptoTemplateUrl
+      TimeoutInMinutes: 30
+      Parameters:
+        ClientId: !Ref ClientId
+        EnvironmentId: !Ref EnvironmentId
+  Parameters:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: !Ref ParametersTemplateUrl
+      TimeoutInMinutes: 30
+      Parameters:
+        ClientId: !Ref ClientId
+        EnvironmentId: !Ref EnvironmentId
+Outputs:
+  Installation:
+    Value: !Ref AWS::StackId
+  ClientId:
+    Value: !Ref ClientId
+  EnvironmentId:
+    Value: !Ref EnvironmentId
+  TenantKeyArn:
+    Value: !GetAtt Crypto.Outputs.TenantKeyArn
+  TenantKeyAlias:
+    Value: !GetAtt Crypto.Outputs.TenantKeyAlias
+  SecretsPrefix:
+    Value: !GetAtt Crypto.Outputs.SecretsPrefix
+  BootstrapSecretArn:
+    Value: !GetAtt Crypto.Outputs.BootstrapSecretArn
+  TenantSecretsReadRoleArn:
+    Value: !GetAtt Crypto.Outputs.TenantSecretsReadRoleArn
+  TenantSecretsAdminRoleArn:
+    Value: !GetAtt Crypto.Outputs.TenantSecretsAdminRoleArn
+  ParametersPrefix:
+    Value: !GetAtt Parameters.Outputs.ParametersPrefix
+  BootstrapParameterName:
+    Value: !GetAtt Parameters.Outputs.BootstrapParameterName
+  TenantParametersReadRoleArn:
+    Value: !GetAtt Parameters.Outputs.TenantParametersReadRoleArn
+  TenantParametersAdminRoleArn:
+    Value: !GetAtt Parameters.Outputs.TenantParametersAdminRoleArn

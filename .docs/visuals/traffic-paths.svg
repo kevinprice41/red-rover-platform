@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 700" role="img" aria-labelledby="title desc">
+  <title id="title">Traffic and security-group paths</title>
+  <desc id="desc">Internet, hybrid, and internal paths into the application tier, then to data and VPC endpoints.</desc>
+  <rect width="1180" height="700" fill="#f4f6f8"/>
+  <text x="40" y="42" font-family="ui-sans-serif, system-ui, sans-serif" font-size="22" font-weight="650" fill="#1b2430">Traffic paths</text>
+  <text x="40" y="68" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#5b6775">Security groups connect the tiers. The data group takes no rule from an edge group and no rule from 0.0.0.0/0.</text>
+
+  <g font-family="ui-sans-serif, system-ui, sans-serif">
+    <rect x="40" y="100" width="180" height="70" rx="8" fill="#1f3b57"/>
+    <text x="70" y="142" font-size="14" font-weight="650" fill="#ffffff">Internet</text>
+
+    <rect x="280" y="100" width="220" height="70" rx="8" fill="#d9efe3" stroke="#7eae93"/>
+    <text x="300" y="130" font-size="13" font-weight="650" fill="#1b2430">External edge SG</text>
+    <text x="300" y="150" font-size="12" fill="#3d5348">TCP 443 from internet</text>
+
+    <rect x="40" y="210" width="180" height="70" rx="8" fill="#5c4d7a"/>
+    <text x="58" y="252" font-size="14" font-weight="650" fill="#ffffff">Hybrid prefix</text>
+
+    <rect x="280" y="210" width="220" height="70" rx="8" fill="#d6e6f5" stroke="#7f9fbf"/>
+    <text x="300" y="240" font-size="13" font-weight="650" fill="#1b2430">Internal edge SG</text>
+    <text x="300" y="260" font-size="12" fill="#33485c">App, peer, hybrid CIDR</text>
+
+    <rect x="560" y="150" width="240" height="90" rx="8" fill="#d6e6f5" stroke="#7f9fbf"/>
+    <text x="580" y="186" font-size="13" font-weight="650" fill="#1b2430">Application SG</text>
+    <text x="580" y="208" font-size="12" fill="#33485c">Workload port from both edges</text>
+
+    <rect x="860" y="100" width="280" height="90" rx="8" fill="#ece7f5" stroke="#9b90b5"/>
+    <text x="880" y="136" font-size="13" font-weight="650" fill="#1b2430">Endpoint SG</text>
+    <text x="880" y="158" font-size="12" fill="#433c55">TCP 443 from app, data, nodes</text>
+
+    <rect x="860" y="220" width="280" height="90" rx="8" fill="#f6e6cc" stroke="#c4a36a"/>
+    <text x="880" y="256" font-size="13" font-weight="650" fill="#1b2430">Data SG</text>
+    <text x="880" y="278" font-size="12" fill="#5a4630">8123 / 8443 / 9000 from app</text>
+
+    <path d="M220 135 H280" stroke="#1f3b57" stroke-width="2" marker-end="url(#arrow)"/>
+    <path d="M220 245 H280" stroke="#5c4d7a" stroke-width="2"/>
+    <path d="M500 135 H530 V195 H560" stroke="#1f3b57" stroke-width="2" fill="none"/>
+    <path d="M500 245 H530 V195" stroke="#1f3b57" stroke-width="2" fill="none"/>
+    <path d="M800 175 H860" stroke="#1f3b57" stroke-width="2"/>
+    <path d="M800 215 H830 V265 H860" stroke="#1f3b57" stroke-width="2" fill="none"/>
+
+    <rect x="40" y="340" width="1100" height="320" rx="10" fill="#ffffff" stroke="#c5ced6"/>
+    <text x="60" y="372" font-size="15" font-weight="650" fill="#1b2430">What each path is allowed to do</text>
+    <text x="60" y="408" font-size="13" fill="#1b2430">Public application HTTPS</text>
+    <text x="280" y="408" font-size="13" fill="#5b6775">Internet → WAF → ALB on edge subnets → application pods. Requires public-gateway.</text>
+    <text x="60" y="440" font-size="13" fill="#1b2430">Internal application HTTPS</text>
+    <text x="280" y="440" font-size="13" fill="#5b6775">Internal ALB on application subnets, internal edge group. No public certificate or Web ACL.</text>
+    <text x="60" y="472" font-size="13" fill="#1b2430">AWS APIs</text>
+    <text x="280" y="472" font-size="13" fill="#5b6775">Application and data ENIs → endpoint group or S3 prefix list. NAT is not the AWS API path.</text>
+    <text x="60" y="504" font-size="13" fill="#1b2430">Data stores</text>
+    <text x="280" y="504" font-size="13" fill="#5b6775">Application group → data group on 8123, 8443, 9000. Data replicates to itself on 9000 and 9009.</text>
+    <text x="60" y="536" font-size="13" fill="#1b2430">Hybrid clients</text>
+    <text x="280" y="536" font-size="13" fill="#5b6775">VPN or Direct Connect routes on application tables. hybridClientCidr on the internal edge group only.</text>
+    <text x="60" y="568" font-size="13" fill="#1b2430">Peered network</text>
+    <text x="280" y="568" font-size="13" fill="#5b6775">Same-Region peering. Application groups reference each other. No shared IGW, NAT, or VGW.</text>
+    <text x="60" y="600" font-size="13" fill="#1b2430">Bedrock</text>
+    <text x="280" y="600" font-size="13" fill="#5b6775">Gateway role → runtime and control-plane endpoints on the primary network. NAT is not a Bedrock path.</text>
+    <text x="60" y="632" font-size="13" fill="#1b2430">Node access</text>
+    <text x="280" y="632" font-size="13" fill="#5b6775">Session Manager over SSM endpoints. No SSH. Nodes have no public IPs.</text>
+  </g>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
+      <path d="M0 0 L8 4 L0 8 Z" fill="#1f3b57"/>
+    </marker>
+  </defs>
+</svg>

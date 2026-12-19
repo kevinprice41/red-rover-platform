@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 620" role="img" aria-labelledby="title desc">
+  <title id="title">Red Rover organization topology</title>
+  <desc id="desc">Management account, Security OU with log archive and audit, Customers OU with one account per environment, and a customer-owned account outside the organization.</desc>
+  <rect width="1100" height="620" fill="#f4f6f8"/>
+  <text x="40" y="42" font-family="ui-sans-serif, system-ui, sans-serif" font-size="22" font-weight="650" fill="#1b2430">Organization topology</text>
+  <text x="40" y="68" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#5b6775">One organization. One landing zone. One Customers OU. One account per customer environment.</text>
+
+  <rect x="40" y="96" width="700" height="484" rx="12" fill="#ffffff" stroke="#c5ced6"/>
+  <text x="60" y="126" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="650" fill="#1b2430">Red Rover organization</text>
+
+  <rect x="60" y="148" width="660" height="88" rx="8" fill="#1f3b57"/>
+  <text x="80" y="180" font-family="ui-sans-serif, system-ui, sans-serif" font-size="16" font-weight="650" fill="#ffffff">Management account · red-rover-management</text>
+  <text x="80" y="206" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#d5e4f2">Home Region · Control Tower · Identity Center · Account Factory · organization trail source</text>
+
+  <rect x="60" y="260" width="310" height="292" rx="8" fill="#eef3f7" stroke="#b7c3ce"/>
+  <text x="80" y="288" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="650" fill="#1b2430">Security OU</text>
+  <rect x="80" y="308" width="270" height="100" rx="6" fill="#ffffff" stroke="#c5ced6"/>
+  <text x="96" y="336" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="650" fill="#1b2430">Log archive</text>
+  <text x="96" y="360" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">Organization CloudTrail bucket</text>
+  <text x="96" y="380" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">Replicated to the failover Region</text>
+  <rect x="80" y="424" width="270" height="104" rx="6" fill="#ffffff" stroke="#c5ced6"/>
+  <text x="96" y="452" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="650" fill="#1b2430">Audit</text>
+  <text x="96" y="476" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">GuardDuty, Security Hub, Inspector</text>
+  <text x="96" y="496" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">delegated admin in each governed Region</text>
+
+  <rect x="390" y="260" width="330" height="292" rx="8" fill="#eef6f1" stroke="#b7c3ce"/>
+  <text x="410" y="288" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="650" fill="#1b2430">Customers OU</text>
+  <text x="410" y="310" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">The only workload OU. No prod / nonprod OU.</text>
+  <rect x="410" y="328" width="290" height="92" rx="6" fill="#ffffff" stroke="#c5ced6"/>
+  <text x="426" y="356" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="650" fill="#1b2430">acme / primary</text>
+  <text x="426" y="378" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">One environment, one account</text>
+  <text x="426" y="398" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">Tags: clientId, environmentId, solutions</text>
+  <rect x="410" y="436" width="290" height="92" rx="6" fill="#ffffff" stroke="#c5ced6"/>
+  <text x="426" y="464" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="650" fill="#1b2430">acme / eu</text>
+  <text x="426" y="486" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">A second environment is a second account</text>
+  <text x="426" y="506" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">Same OU, same baseline, own solutions</text>
+
+  <rect x="768" y="96" width="292" height="484" rx="12" fill="#ffffff" stroke="#c5ced6"/>
+  <text x="788" y="126" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="650" fill="#1b2430">Outside the organization</text>
+  <rect x="788" y="148" width="252" height="200" rx="8" fill="#f7f1e8" stroke="#d7c4a8"/>
+  <text x="808" y="180" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="650" fill="#1b2430">Customer-owned account</text>
+  <text x="808" y="208" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">Customer already owns the account</text>
+  <text x="808" y="228" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">Same CloudFormation release</text>
+  <text x="808" y="248" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">Local execution role</text>
+  <text x="808" y="268" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">No Red Rover principal trust</text>
+  <text x="808" y="288" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">Does not join Control Tower</text>
+  <text x="808" y="320" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">Own trail and Config recorder</text>
+  <rect x="788" y="372" width="252" height="180" rx="8" fill="#eef3f7" stroke="#c5ced6"/>
+  <text x="808" y="404" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="650" fill="#1b2430">What Control Tower does not do</text>
+  <text x="808" y="432" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">It enrolls and governs accounts.</text>
+  <text x="808" y="452" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">It does not create a VPC.</text>
+  <text x="808" y="472" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">It does not create EKS.</text>
+  <text x="808" y="492" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">Tenant platform fills the account</text>
+  <text x="808" y="512" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">after Account Factory returns the id.</text>
+</svg>

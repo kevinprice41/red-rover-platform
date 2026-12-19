@@ -1,0 +1,279 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Red Rover application identity. Cognito user pool, or broker hooks for an upstream provider. Operators stay in Identity Center. Workloads stay on Pod Identity.
+Parameters:
+  ClientId:
+    Type: String
+    AllowedPattern: '^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$'
+  EnvironmentId:
+    Type: String
+    AllowedPattern: '^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$'
+  EnvironmentDomain:
+    Type: String
+    AllowedPattern: '^[a-z0-9][a-z0-9.-]+[a-z0-9]$'
+  IdentityMode:
+    Type: String
+    Default: none
+    AllowedValues: [none, cognito, broker]
+    Description: none skips application identity. cognito creates a user pool. broker records the upstream provider list for the Flux broker.
+  AuthHostname:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^[a-z0-9][a-z0-9.-]+[a-z0-9]$'
+    Description: auth.<EnvironmentDomain> when identity is on.
+  UpstreamProviders:
+    Type: String
+    Default: ''
+    Description: Comma-separated broker providers. auth0, entra, okta, google.
+  CognitoDomainPrefix:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$'
+    Description: Globally unique prefix for the Cognito sign-in domain. Required for cognito.
+  IdentitySignUp:
+    Type: String
+    Default: admin
+    AllowedValues: [admin, open]
+    Description: admin creates users. open allows self-service sign-up.
+  CallbackUrl:
+    Type: String
+    Default: ''
+  LogoutUrl:
+    Type: String
+    Default: ''
+  CertificateArn:
+    Type: String
+    Default: ''
+    Description: Regional ACM certificate. A custom sign-in domain is created only when this stack runs in us-east-1 and this ARN covers AuthHostname.
+  PublicHostedZoneId:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^Z[A-Z0-9]+$'
+  TenantKeyArn:
+    Type: String
+    Description: Secrets Manager CMK from account-root. Required when identity writes a secret.
+Rules:
+  CognitoRequiresDomain:
+    RuleCondition: !Equals [!Ref IdentityMode, cognito]
+    Assertions:
+      - Assert: !Not [!Equals [!Ref CognitoDomainPrefix, '']]
+        AssertDescription: Cognito requires CognitoDomainPrefix.
+      - Assert: !Not [!Equals [!Ref CallbackUrl, '']]
+        AssertDescription: Cognito requires CallbackUrl.
+      - Assert: !Not [!Equals [!Ref LogoutUrl, '']]
+        AssertDescription: Cognito requires LogoutUrl.
+  BrokerRequiresProviders:
+    RuleCondition: !Equals [!Ref IdentityMode, broker]
+    Assertions:
+      - Assert: !Not [!Equals [!Ref UpstreamProviders, '']]
+        AssertDescription: The broker requires UpstreamProviders.
+  IdentityRequiresTenantKey:
+    RuleCondition: !Or
+      - !Equals [!Ref IdentityMode, cognito]
+      - !Equals [!Ref IdentityMode, broker]
+    Assertions:
+      - Assert: !Not [!Equals [!Ref TenantKeyArn, '']]
+        AssertDescription: Identity secrets require TenantKeyArn from the account configuration store.
+Conditions:
+  Cognito: !Equals [!Ref IdentityMode, cognito]
+  Broker: !Equals [!Ref IdentityMode, broker]
+  OpenSignUp: !Equals [!Ref IdentitySignUp, open]
+  CustomDomain: !And
+    - !Condition Cognito
+    - !Equals [!Ref 'AWS::Region', us-east-1]
+    - !Not [!Equals [!Ref CertificateArn, '']]
+    - !Not [!Equals [!Ref AuthHostname, '']]
+    - !Not [!Equals [!Ref PublicHostedZoneId, '']]
+Resources:
+  UserPool:
+    Type: AWS::Cognito::UserPool
+    Condition: Cognito
+    Properties:
+      UserPoolName: !Sub 'red-rover-${ClientId}-${EnvironmentId}'
+      UserPoolTier: ESSENTIALS
+      DeletionProtection: ACTIVE
+      UsernameAttributes:
+        - email
+      AutoVerifiedAttributes:
+        - email
+      UsernameConfiguration:
+        CaseSensitive: false
+      MfaConfiguration: 'ON'
+      EnabledMfas:
+        - SOFTWARE_TOKEN_MFA
+      AccountRecoverySetting:
+        RecoveryMechanisms:
+          - Name: verified_email
+            Priority: 1
+      AdminCreateUserConfig:
+        AllowAdminCreateUserOnly: !If [OpenSignUp, false, true]
+      UserAttributeUpdateSettings:
+        AttributesRequireVerificationBeforeUpdate:
+          - email
+      UserPoolTags:
+        red-rover:clientId: !Ref ClientId
+        red-rover:environmentId: !Ref EnvironmentId
+
+  UserPoolDomain:
+    Type: AWS::Cognito::UserPoolDomain
+    Condition: Cognito
+    Properties:
+      UserPoolId: !Ref UserPool
+      Domain: !Ref CognitoDomainPrefix
+      ManagedLoginVersion: 2
+
+  WebClient:
+    Type: AWS::Cognito::UserPoolClient
+    Condition: Cognito
+    Properties:
+      UserPoolId: !Ref UserPool
+      ClientName: web
+      GenerateSecret: false
+      AllowedOAuthFlowsUserPoolClient: true
+      AllowedOAuthFlows:
+        - code
+      AllowedOAuthScopes:
+        - openid
+        - email
+        - profile
+      CallbackURLs:
+        - !Ref CallbackUrl
+      LogoutURLs:
+        - !Ref LogoutUrl
+      SupportedIdentityProviders:
+        - COGNITO
+      ExplicitAuthFlows:
+        - ALLOW_USER_SRP_AUTH
+        - ALLOW_USER_AUTH
+      EnableTokenRevocation: true
+      PreventUserExistenceErrors: ENABLED
+      AuthSessionValidity: 3
+      AccessTokenValidity: 1
+      IdTokenValidity: 1
+      RefreshTokenValidity: 30
+      TokenValidityUnits:
+        AccessToken: hours
+        IdToken: hours
+        RefreshToken: days
+      RefreshTokenRotation:
+        Feature: ENABLED
+        RetryGracePeriodSeconds: 30
+
+  WebClientBranding:
+    Type: AWS::Cognito::ManagedLoginBranding
+    Condition: Cognito
+    Properties:
+      UserPoolId: !Ref UserPool
+      ClientId: !Ref WebClient
+      UseCognitoProvidedValues: true
+
+  UsersGroup:
+    Type: AWS::Cognito::UserPoolGroup
+    Condition: Cognito
+    Properties:
+      UserPoolId: !Ref UserPool
+      GroupName: users
+      Description: Application users
+      Precedence: 10
+
+  AdminsGroup:
+    Type: AWS::Cognito::UserPoolGroup
+    Condition: Cognito
+    Properties:
+      UserPoolId: !Ref UserPool
+      GroupName: admins
+      Description: Application administrators
+      Precedence: 1
+
+  ApexAddress:
+    Type: AWS::Route53::RecordSet
+    Condition: CustomDomain
+    Properties:
+      HostedZoneId: !Ref PublicHostedZoneId
+      Name: !Ref EnvironmentDomain
+      Type: A
+      TTL: '300'
+      ResourceRecords:
+        - 192.0.2.1
+
+  CustomDomain:
+    Type: AWS::Cognito::UserPoolDomain
+    Condition: CustomDomain
+    DependsOn: ApexAddress
+    Properties:
+      UserPoolId: !Ref UserPool
+      Domain: !Ref AuthHostname
+      ManagedLoginVersion: 2
+      CustomDomainConfig:
+        CertificateArn: !Ref CertificateArn
+
+  AuthAlias:
+    Type: AWS::Route53::RecordSet
+    Condition: CustomDomain
+    Properties:
+      HostedZoneId: !Ref PublicHostedZoneId
+      Name: !Ref AuthHostname
+      Type: A
+      AliasTarget:
+        DNSName: !GetAtt CustomDomain.CloudFrontDistribution
+        HostedZoneId: Z2FDTNDATAQYW2
+        EvaluateTargetHealth: false
+
+  CognitoSecret:
+    Type: AWS::SecretsManager::Secret
+    Condition: Cognito
+    Properties:
+      Name: !Sub '/red-rover/${ClientId}/${EnvironmentId}/identity/cognito'
+      Description: Cognito issuer and public app client. No client secret.
+      KmsKeyId: !Ref TenantKeyArn
+      SecretString: !Sub
+        - '{"mode":"cognito","userPoolId":"${Pool}","clientId":"${Client}","issuer":"https://cognito-idp.${AWS::Region}.amazonaws.com/${Pool}","hostedUi":"https://${Prefix}.auth.${AWS::Region}.amazoncognito.com","authHostname":"${Auth}","signUp":"${SignUp}"}'
+        - Pool: !Ref UserPool
+          Client: !Ref WebClient
+          Prefix: !Ref CognitoDomainPrefix
+          Auth: !Ref AuthHostname
+          SignUp: !Ref IdentitySignUp
+
+  BrokerSecret:
+    Type: AWS::SecretsManager::Secret
+    Condition: Broker
+    Properties:
+      Name: !Sub '/red-rover/${ClientId}/${EnvironmentId}/identity/broker'
+      Description: Upstream providers for the Flux broker. Client secrets are added when the repository is wired.
+      KmsKeyId: !Ref TenantKeyArn
+      SecretString: !Sub '{"mode":"broker","upstreamProviders":"${UpstreamProviders}","authHostname":"${AuthHostname}"}'
+
+Outputs:
+  IdentityMode:
+    Value: !Ref IdentityMode
+  IdentitySecretPrefix:
+    Value: !Sub '/red-rover/${ClientId}/${EnvironmentId}/identity/'
+  AuthHostname:
+    Value: !Ref AuthHostname
+  IdentitySecretArn:
+    Value: !If
+      - Cognito
+      - !Ref CognitoSecret
+      - !If
+        - Broker
+        - !Ref BrokerSecret
+        - ''
+  UserPoolId:
+    Value: !If [Cognito, !Ref UserPool, '']
+  UserPoolArn:
+    Value: !If [Cognito, !GetAtt UserPool.Arn, '']
+  UserPoolClientId:
+    Value: !If [Cognito, !Ref WebClient, '']
+  HostedUiUrl:
+    Value: !If
+      - Cognito
+      - !Sub 'https://${CognitoDomainPrefix}.auth.${AWS::Region}.amazoncognito.com'
+      - ''
+  IssuerUrl:
+    Value: !If
+      - Cognito
+      - !Sub 'https://cognito-idp.${AWS::Region}.amazonaws.com/${UserPool}'
+      - ''
+  CustomDomainName:
+    Value: !If [CustomDomain, !Ref AuthHostname, '']
+  UpstreamProviders:
+    Value: !Ref UpstreamProviders

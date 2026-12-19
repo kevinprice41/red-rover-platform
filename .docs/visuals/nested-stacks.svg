@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 760" role="img" aria-labelledby="title desc">
+  <title id="title">CloudFormation nested stacks</title>
+  <desc id="desc">Account root, tenant root, edge root, and EKS root with the nested templates each one installs.</desc>
+  <rect width="1180" height="760" fill="#f4f6f8"/>
+  <text x="40" y="42" font-family="ui-sans-serif, system-ui, sans-serif" font-size="22" font-weight="650" fill="#1b2430">Nested CloudFormation stacks</text>
+  <text x="40" y="68" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#5b6775">Each root is the change-set entry point. Nested templates are published to S3 and read by https URL.</text>
+
+  <g font-family="ui-sans-serif, system-ui, sans-serif">
+    <rect x="40" y="96" width="260" height="620" rx="10" fill="#ffffff" stroke="#c5ced6"/>
+    <rect x="40" y="96" width="260" height="56" rx="10" fill="#3d6b4f"/>
+    <text x="56" y="130" font-size="14" font-weight="650" fill="#ffffff">account-root</text>
+    <text x="56" y="176" font-size="12" fill="#5b6775">Every customer environment</text>
+    <rect x="60" y="196" width="220" height="64" rx="6" fill="#eef6f1" stroke="#b7c3ce"/>
+    <text x="76" y="222" font-size="13" font-weight="650" fill="#1b2430">crypto.yaml</text>
+    <text x="76" y="242" font-size="12" fill="#5b6775">CMK, secrets roles</text>
+    <rect x="60" y="276" width="220" height="64" rx="6" fill="#eef6f1" stroke="#b7c3ce"/>
+    <text x="76" y="302" font-size="13" font-weight="650" fill="#1b2430">parameters.yaml</text>
+    <text x="76" y="322" font-size="12" fill="#5b6775">Parameter Store roles</text>
+    <text x="56" y="380" font-size="12" fill="#5b6775">Outputs: TenantKeyArn,</text>
+    <text x="56" y="400" font-size="12" fill="#5b6775">SecretsPrefix, ParametersPrefix</text>
+
+    <rect x="320" y="96" width="280" height="620" rx="10" fill="#ffffff" stroke="#c5ced6"/>
+    <rect x="320" y="96" width="280" height="56" rx="10" fill="#3f6f8c"/>
+    <text x="336" y="130" font-size="14" font-weight="650" fill="#ffffff">tenant-root · Phase A</text>
+    <text x="336" y="176" font-size="12" fill="#5b6775">When network or storage is listed</text>
+    <rect x="340" y="196" width="240" height="64" rx="6" fill="#eef3f7" stroke="#b7c3ce"/>
+    <text x="356" y="222" font-size="13" font-weight="650" fill="#1b2430">network.yaml</text>
+    <text x="356" y="242" font-size="12" fill="#5b6775">Primary VPC, endpoints, SGs</text>
+    <rect x="340" y="276" width="240" height="64" rx="6" fill="#eef3f7" stroke="#b7c3ce"/>
+    <text x="356" y="302" font-size="13" font-weight="650" fill="#1b2430">network.yaml again</text>
+    <text x="356" y="322" font-size="12" fill="#5b6775">Second VPC when CIDR is set</text>
+    <rect x="340" y="356" width="240" height="64" rx="6" fill="#eef3f7" stroke="#b7c3ce"/>
+    <text x="356" y="382" font-size="13" font-weight="650" fill="#1b2430">document-store.yaml</text>
+    <text x="356" y="402" font-size="12" fill="#5b6775">Environment + design assets</text>
+    <rect x="340" y="436" width="240" height="64" rx="6" fill="#eef3f7" stroke="#b7c3ce"/>
+    <text x="356" y="462" font-size="13" font-weight="650" fill="#1b2430">account-baseline.yaml</text>
+    <text x="356" y="482" font-size="12" fill="#5b6775">Trail, detection, backup, budget</text>
+    <text x="336" y="536" font-size="12" fill="#5b6775">Document store binds to the</text>
+    <text x="336" y="556" font-size="12" fill="#5b6775">VPC S3 gateway. Baseline binds</text>
+    <text x="336" y="576" font-size="12" fill="#5b6775">to the VPC id.</text>
+
+    <rect x="620" y="96" width="260" height="620" rx="10" fill="#ffffff" stroke="#c5ced6"/>
+    <rect x="620" y="96" width="260" height="56" rx="10" fill="#8a5a2b"/>
+    <text x="636" y="130" font-size="14" font-weight="650" fill="#ffffff">edge-root · Phase B</text>
+    <text x="636" y="176" font-size="12" fill="#5b6775">When edge or identity is listed</text>
+    <rect x="640" y="196" width="220" height="64" rx="6" fill="#f7f1e8" stroke="#d7c4a8"/>
+    <text x="656" y="222" font-size="13" font-weight="650" fill="#1b2430">dns.yaml</text>
+    <text x="656" y="242" font-size="12" fill="#5b6775">Private and public zones</text>
+    <rect x="640" y="276" width="220" height="64" rx="6" fill="#f7f1e8" stroke="#d7c4a8"/>
+    <text x="656" y="302" font-size="13" font-weight="650" fill="#1b2430">edge-certificate.yaml</text>
+    <text x="656" y="322" font-size="12" fill="#5b6775">ACM for app and auth</text>
+    <rect x="640" y="356" width="220" height="64" rx="6" fill="#f7f1e8" stroke="#d7c4a8"/>
+    <text x="656" y="382" font-size="13" font-weight="650" fill="#1b2430">edge-waf.yaml</text>
+    <text x="656" y="402" font-size="12" fill="#5b6775">Web ACL, rate limit, logs</text>
+    <rect x="640" y="436" width="220" height="64" rx="6" fill="#f7f1e8" stroke="#d7c4a8"/>
+    <text x="656" y="462" font-size="13" font-weight="650" fill="#1b2430">identity.yaml</text>
+    <text x="656" y="482" font-size="12" fill="#5b6775">Cognito or broker hooks</text>
+    <text x="636" y="536" font-size="12" fill="#5b6775">Does not create the ALB.</text>
+    <text x="636" y="556" font-size="12" fill="#5b6775">Flux creates it from Ingress.</text>
+
+    <rect x="900" y="96" width="240" height="620" rx="10" fill="#ffffff" stroke="#c5ced6"/>
+    <rect x="900" y="96" width="240" height="56" rx="10" fill="#5c4d7a"/>
+    <text x="916" y="130" font-size="14" font-weight="650" fill="#ffffff">eks-root · Phase B</text>
+    <text x="916" y="176" font-size="12" fill="#5b6775">When eks is listed</text>
+    <rect x="916" y="196" width="208" height="52" rx="6" fill="#f1eef6" stroke="#c5ced6"/>
+    <text x="930" y="228" font-size="13" font-weight="650" fill="#1b2430">registry.yaml</text>
+    <rect x="916" y="260" width="208" height="52" rx="6" fill="#f1eef6" stroke="#c5ced6"/>
+    <text x="930" y="292" font-size="13" font-weight="650" fill="#1b2430">eks-storage.yaml</text>
+    <rect x="916" y="324" width="208" height="52" rx="6" fill="#f1eef6" stroke="#c5ced6"/>
+    <text x="930" y="356" font-size="13" font-weight="650" fill="#1b2430">eks-cluster.yaml</text>
+    <rect x="916" y="388" width="208" height="52" rx="6" fill="#f1eef6" stroke="#c5ced6"/>
+    <text x="930" y="420" font-size="13" font-weight="650" fill="#1b2430">eks-nodes.yaml</text>
+    <rect x="916" y="452" width="208" height="52" rx="6" fill="#f1eef6" stroke="#c5ced6"/>
+    <text x="930" y="484" font-size="13" font-weight="650" fill="#1b2430">eks-addons-aws.yaml</text>
+    <rect x="916" y="516" width="208" height="52" rx="6" fill="#f1eef6" stroke="#c5ced6"/>
+    <text x="930" y="548" font-size="13" font-weight="650" fill="#1b2430">eks-workload-identity.yaml</text>
+    <text x="916" y="600" font-size="12" fill="#5b6775">bedrock.yaml is its own</text>
+    <text x="916" y="620" font-size="12" fill="#5b6775">stack after the endpoints.</text>
+  </g>
+</svg>

@@ -1,0 +1,47 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  Red Rover Engineering Control Tower landing zone (version 4.0).
+  governedRegions starts as the home Region. Add the platform failover Region
+  after it is recorded; see disaster-recovery/design.md.
+  Organization backup stays off. Each environment keeps its own vault.
+Parameters:
+  AuditAccountId:
+    Type: String
+    AllowedPattern: '[0-9]{12}'
+    Description: 12-digit audit account in the Security OU
+  LogArchiveAccountId:
+    Type: String
+    AllowedPattern: '[0-9]{12}'
+    Description: 12-digit log archive account in the Security OU
+Resources:
+  LandingZone:
+    Type: AWS::ControlTower::LandingZone
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Version: '4.0'
+      Manifest:
+        # Home Region until the platform failover Region is recorded.
+        governedRegions:
+          - !Ref AWS::Region
+        accessManagement:
+          enabled: true
+        # Per-environment vaults. Do not enable the organization backup baseline.
+        backup:
+          enabled: false
+        centralizedLogging:
+          enabled: true
+          accountId: !Ref LogArchiveAccountId
+        config:
+          enabled: true
+          accountId: !Ref AuditAccountId
+        securityRoles:
+          enabled: true
+          accountId: !Ref AuditAccountId
+Outputs:
+  LandingZoneArn:
+    Description: ARN of the Red Rover hosted landing zone
+    Value: !GetAtt LandingZone.Arn
+  HomeRegion:
+    Description: Region where this landing zone was created
+    Value: !Ref AWS::Region

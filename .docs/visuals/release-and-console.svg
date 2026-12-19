@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 640" role="img" aria-labelledby="title desc">
+  <title id="title">Release publish and change-set install</title>
+  <desc id="desc">Publisher uploads templates to S3. Hosted and customer-owned installers create a change set, review it, then execute.</desc>
+  <rect width="1180" height="640" fill="#f4f6f8"/>
+  <text x="40" y="42" font-family="ui-sans-serif, system-ui, sans-serif" font-size="22" font-weight="650" fill="#1b2430">Release and change set</text>
+  <text x="40" y="68" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#5b6775">Nested stacks cannot read a file on the operator machine or the admin server. The published https URLs are the install bundle.</text>
+
+  <g font-family="ui-sans-serif, system-ui, sans-serif">
+    <rect x="40" y="100" width="200" height="120" rx="8" fill="#1f3b57"/>
+    <text x="60" y="148" font-size="14" font-weight="650" fill="#ffffff">Publisher</text>
+    <text x="60" y="172" font-size="12" fill="#d5e4f2">Runbook, console, or pipeline</text>
+
+    <rect x="300" y="100" width="240" height="120" rx="8" fill="#3f6f8c"/>
+    <text x="320" y="148" font-size="14" font-weight="650" fill="#ffffff">Versioned S3 prefix</text>
+    <text x="320" y="172" font-size="12" fill="#dceaf3">Root + nested templates</text>
+
+    <rect x="600" y="100" width="250" height="120" rx="8" fill="#3d6b4f"/>
+    <text x="620" y="140" font-size="14" font-weight="650" fill="#ffffff">Hosted installer</text>
+    <text x="620" y="164" font-size="12" fill="#dceee3">Vended account</text>
+    <text x="620" y="184" font-size="12" fill="#dceee3">AWSControlTowerExecution</text>
+
+    <rect x="880" y="100" width="260" height="120" rx="8" fill="#8a5a2b"/>
+    <text x="900" y="140" font-size="14" font-weight="650" fill="#ffffff">Customer-owned installer</text>
+    <text x="900" y="164" font-size="12" fill="#f3e6d6">Their account, their role</text>
+    <text x="900" y="184" font-size="12" fill="#f3e6d6">No Red Rover trust</text>
+
+    <path d="M240 160 H300" stroke="#1f3b57" stroke-width="2"/>
+    <path d="M540 160 H600" stroke="#1f3b57" stroke-width="2"/>
+    <path d="M540 180 H860 V160 H880" stroke="#1f3b57" stroke-width="2" fill="none"/>
+
+    <rect x="40" y="260" width="1100" height="340" rx="10" fill="#ffffff" stroke="#c5ced6"/>
+    <text x="60" y="296" font-size="15" font-weight="650" fill="#1b2430">Install sequence both paths share</text>
+
+    <rect x="60" y="320" width="190" height="88" rx="6" fill="#eef3f7"/>
+    <text x="76" y="356" font-size="13" font-weight="650" fill="#1b2430">1. Confirm read</text>
+    <text x="76" y="380" font-size="12" fill="#5b6775">Tenant can GetObject</text>
+
+    <rect x="270" y="320" width="190" height="88" rx="6" fill="#eef3f7"/>
+    <text x="286" y="356" font-size="13" font-weight="650" fill="#1b2430">2. Create change set</text>
+    <text x="286" y="380" font-size="12" fill="#5b6775">Include nested stacks</text>
+
+    <rect x="480" y="320" width="190" height="88" rx="6" fill="#eef3f7"/>
+    <text x="496" y="356" font-size="13" font-weight="650" fill="#1b2430">3. Review</text>
+    <text x="496" y="380" font-size="12" fill="#5b6775">Operator inspects changes</text>
+
+    <rect x="690" y="320" width="190" height="88" rx="6" fill="#eef3f7"/>
+    <text x="706" y="356" font-size="13" font-weight="650" fill="#1b2430">4. Execute</text>
+    <text x="706" y="380" font-size="12" fill="#5b6775">Stack role in the account</text>
+
+    <rect x="900" y="320" width="210" height="88" rx="6" fill="#eef3f7"/>
+    <text x="916" y="356" font-size="13" font-weight="650" fill="#1b2430">5. Record outputs</text>
+    <text x="916" y="380" font-size="12" fill="#5b6775">Handoff for the next root</text>
+
+    <text x="60" y="448" font-size="13" fill="#1b2430">Upgrade: publish a new prefix, create an UPDATE change set against the existing root, review, execute.</text>
+    <text x="60" y="476" font-size="13" fill="#1b2430">The execution-role template does not grant s3:GetObject. The operator grants or confirms read. The console does not change the bucket policy.</text>
+    <text x="60" y="504" font-size="13" fill="#1b2430">Hosted stacks run as RedRoverTenantPlatformExecution. The foundation proof uses RedRoverFoundationExecution only.</text>
+    <text x="60" y="532" font-size="13" fill="#1b2430">ClientId and EnvironmentId are immutable. An upgrade does not rename the environment.</text>
+    <text x="60" y="560" font-size="13" fill="#1b2430">Deleting a root retires that install. Closing the AWS account is a separate owner decision.</text>
+  </g>
+</svg>

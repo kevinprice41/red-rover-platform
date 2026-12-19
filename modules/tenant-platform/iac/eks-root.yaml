@@ -1,0 +1,268 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Red Rover tenant EKS root — registry, private cluster, node groups, add-ons IAM, storage
+Parameters:
+  ClientId:
+    Type: String
+    AllowedPattern: '^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$'
+  EnvironmentId:
+    Type: String
+    AllowedPattern: '^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$'
+  KubernetesVersion:
+    Type: String
+    Default: '1.31'
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+  WorkloadSubnetIds:
+    Type: String
+    Description: Comma-separated application subnet IDs from tenant-platform network outputs
+  DataSubnetIds:
+    Type: String
+    Description: Comma-separated data-tier subnet IDs
+  DataGroupId:
+    Type: AWS::EC2::SecurityGroup::Id
+  EndpointGroupId:
+    Type: AWS::EC2::SecurityGroup::Id
+  EndpointClientGroupId:
+    Type: AWS::EC2::SecurityGroup::Id
+  EdgeGroupId:
+    Type: String
+    Default: ''
+  InternalEdgeGroupId:
+    Type: String
+    Default: ''
+  PeerWorkloadGroupId:
+    Type: String
+    Default: ''
+  WorkloadPort:
+    Type: Number
+    Default: 443
+  S3EndpointId:
+    Type: String
+    Default: ''
+    Description: S3 gateway endpoint id from the network stack. Object APIs on the mount and backup buckets must arrive on it.
+  CertificateArn:
+    Type: String
+    Default: ''
+    Description: ACM cert ARN from edge-root (passed through for LBC Ingress contract)
+  RegistryTemplateUrl:
+    Type: String
+    AllowedPattern: 'https://.+'
+  EksClusterTemplateUrl:
+    Type: String
+    AllowedPattern: 'https://.+'
+  EksNodesTemplateUrl:
+    Type: String
+    AllowedPattern: 'https://.+'
+  EksAddonsTemplateUrl:
+    Type: String
+    AllowedPattern: 'https://.+'
+  EksStorageTemplateUrl:
+    Type: String
+    AllowedPattern: 'https://.+'
+  EksWorkloadIdentityTemplateUrl:
+    Type: String
+    AllowedPattern: 'https://.+'
+  EksKnowledgeTemplateUrl:
+    Type: String
+    AllowedPattern: 'https://.+'
+  KnowledgeQueueArn:
+    Type: String
+  EnvironmentBucketArn:
+    Type: String
+    Description: Foundation docs bucket from tenant-root
+  DesignAssetsBucketArn:
+    Type: String
+    Description: Product documents bucket from tenant-root
+  DocumentsKeyArn:
+    Type: String
+  TenantKeyArn:
+    Type: String
+  SecretsEndpointId:
+    Type: String
+  SsmEndpointId:
+    Type: String
+  SolutionNamespace:
+    Type: String
+    Default: solutions
+  SolutionServiceAccount1:
+    Type: String
+    Default: ''
+  SolutionServiceAccount2:
+    Type: String
+    Default: ''
+  SolutionServiceAccount3:
+    Type: String
+    Default: ''
+  SolutionServiceAccount4:
+    Type: String
+    Default: ''
+Resources:
+  Registry:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: !Ref RegistryTemplateUrl
+      TimeoutInMinutes: 30
+      Parameters:
+        ClientId: !Ref ClientId
+        EnvironmentId: !Ref EnvironmentId
+
+  Storage:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: !Ref EksStorageTemplateUrl
+      TimeoutInMinutes: 45
+      Parameters:
+        ClientId: !Ref ClientId
+        EnvironmentId: !Ref EnvironmentId
+        S3EndpointId: !Ref S3EndpointId
+
+  Cluster:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: !Ref EksClusterTemplateUrl
+      TimeoutInMinutes: 60
+      Parameters:
+        ClientId: !Ref ClientId
+        EnvironmentId: !Ref EnvironmentId
+        KubernetesVersion: !Ref KubernetesVersion
+        VpcId: !Ref VpcId
+        WorkloadSubnetIds: !Ref WorkloadSubnetIds
+        DataSubnetIds: !Ref DataSubnetIds
+        EndpointGroupId: !Ref EndpointGroupId
+        EdgeGroupId: !Ref EdgeGroupId
+        InternalEdgeGroupId: !Ref InternalEdgeGroupId
+        PeerWorkloadGroupId: !Ref PeerWorkloadGroupId
+        WorkloadPort: !Ref WorkloadPort
+
+  Nodes:
+    Type: AWS::CloudFormation::Stack
+    DependsOn: Cluster
+    Properties:
+      TemplateURL: !Ref EksNodesTemplateUrl
+      TimeoutInMinutes: 60
+      Parameters:
+        ClientId: !Ref ClientId
+        EnvironmentId: !Ref EnvironmentId
+        ClusterName: !GetAtt Cluster.Outputs.ClusterName
+        WorkloadSubnetIds: !Ref WorkloadSubnetIds
+        DataSubnetIds: !Ref DataSubnetIds
+        DataGroupId: !Ref DataGroupId
+        EndpointClientGroupId: !Ref EndpointClientGroupId
+        ClusterSecurityGroupId: !GetAtt Cluster.Outputs.ClusterSecurityGroupId
+        EksManagedClusterSecurityGroupId: !GetAtt Cluster.Outputs.EksManagedClusterSecurityGroupId
+
+  Addons:
+    Type: AWS::CloudFormation::Stack
+    DependsOn: Nodes
+    Properties:
+      TemplateURL: !Ref EksAddonsTemplateUrl
+      TimeoutInMinutes: 60
+      Parameters:
+        ClientId: !Ref ClientId
+        EnvironmentId: !Ref EnvironmentId
+        ClusterName: !GetAtt Cluster.Outputs.ClusterName
+        MountBucketArn: !GetAtt Storage.Outputs.MountBucketArn
+        BackupBucketArn: !GetAtt Storage.Outputs.BackupBucketArn
+        EksStorageKeyArn: !GetAtt Storage.Outputs.EksStorageKeyArn
+        CertificateArn: !Ref CertificateArn
+
+  WorkloadIdentity:
+    Type: AWS::CloudFormation::Stack
+    DependsOn: Cluster
+    Properties:
+      TemplateURL: !Ref EksWorkloadIdentityTemplateUrl
+      TimeoutInMinutes: 30
+      Parameters:
+        ClientId: !Ref ClientId
+        EnvironmentId: !Ref EnvironmentId
+        ClusterName: !GetAtt Cluster.Outputs.ClusterName
+        SolutionNamespace: !Ref SolutionNamespace
+        SolutionServiceAccount1: !Ref SolutionServiceAccount1
+        SolutionServiceAccount2: !Ref SolutionServiceAccount2
+        SolutionServiceAccount3: !Ref SolutionServiceAccount3
+        SolutionServiceAccount4: !Ref SolutionServiceAccount4
+        EnvironmentBucketArn: !Ref EnvironmentBucketArn
+        DesignAssetsBucketArn: !Ref DesignAssetsBucketArn
+        DocumentsKeyArn: !Ref DocumentsKeyArn
+        TenantKeyArn: !Ref TenantKeyArn
+        S3EndpointId: !Ref S3EndpointId
+        SecretsEndpointId: !Ref SecretsEndpointId
+        SsmEndpointId: !Ref SsmEndpointId
+
+  KnowledgeIdentity:
+    Type: AWS::CloudFormation::Stack
+    DependsOn: Cluster
+    Properties:
+      TemplateURL: !Ref EksKnowledgeTemplateUrl
+      TimeoutInMinutes: 30
+      Parameters:
+        ClientId: !Ref ClientId
+        EnvironmentId: !Ref EnvironmentId
+        ClusterName: !GetAtt Cluster.Outputs.ClusterName
+        FoundationDocsBucketArn: !Ref EnvironmentBucketArn
+        ProductDocumentsBucketArn: !Ref DesignAssetsBucketArn
+        DocumentsKeyArn: !Ref DocumentsKeyArn
+        KnowledgeQueueArn: !Ref KnowledgeQueueArn
+        S3EndpointId: !Ref S3EndpointId
+
+Outputs:
+  Installation:
+    Value: !Ref AWS::StackId
+  ClientId:
+    Value: !Ref ClientId
+  EnvironmentId:
+    Value: !Ref EnvironmentId
+  ClusterName:
+    Value: !GetAtt Cluster.Outputs.ClusterName
+  ClusterArn:
+    Value: !GetAtt Cluster.Outputs.ClusterArn
+  ClusterEndpoint:
+    Value: !GetAtt Cluster.Outputs.ClusterEndpoint
+  ClusterSecurityGroupId:
+    Value: !GetAtt Cluster.Outputs.ClusterSecurityGroupId
+  EksManagedClusterSecurityGroupId:
+    Value: !GetAtt Cluster.Outputs.EksManagedClusterSecurityGroupId
+  NodeRoleArn:
+    Value: !GetAtt Nodes.Outputs.NodeRoleArn
+  SystemNodeGroupName:
+    Value: !GetAtt Nodes.Outputs.SystemNodeGroupName
+  WorkloadNodeGroupName:
+    Value: !GetAtt Nodes.Outputs.WorkloadNodeGroupName
+  DataNodeGroupName:
+    Value: !GetAtt Nodes.Outputs.DataNodeGroupName
+  AdminNodeGroupName:
+    Value: !GetAtt Nodes.Outputs.AdminNodeGroupName
+  PlatformRepositoryUri:
+    Value: !GetAtt Registry.Outputs.PlatformRepositoryUri
+  AppRepositoryUri:
+    Value: !GetAtt Registry.Outputs.AppRepositoryUri
+  MountBucketName:
+    Value: !GetAtt Storage.Outputs.MountBucketName
+  BackupBucketName:
+    Value: !GetAtt Storage.Outputs.BackupBucketName
+  LoadBalancerControllerRoleArn:
+    Value: !GetAtt Addons.Outputs.LoadBalancerControllerRoleArn
+  SolutionWorkloadRoleArn:
+    Value: !GetAtt WorkloadIdentity.Outputs.SolutionWorkloadRoleArn
+  SolutionNamespace:
+    Value: !GetAtt WorkloadIdentity.Outputs.SolutionNamespace
+  SolutionServiceAccount1:
+    Value: !GetAtt WorkloadIdentity.Outputs.SolutionServiceAccount1
+  SolutionServiceAccount2:
+    Value: !GetAtt WorkloadIdentity.Outputs.SolutionServiceAccount2
+  SolutionServiceAccount3:
+    Value: !GetAtt WorkloadIdentity.Outputs.SolutionServiceAccount3
+  SolutionServiceAccount4:
+    Value: !GetAtt WorkloadIdentity.Outputs.SolutionServiceAccount4
+  KnowledgeProjectorRoleArn:
+    Value: !GetAtt KnowledgeIdentity.Outputs.ProjectorRoleArn
+  KnowledgeRuntimeRoleArn:
+    Value: !GetAtt KnowledgeIdentity.Outputs.RuntimeRoleArn
+  KnowledgeGatewayRoleArn:
+    Value: !GetAtt KnowledgeIdentity.Outputs.GatewayRoleArn
+  VeleroRoleArn:
+    Value: !GetAtt Addons.Outputs.VeleroRoleArn
+  MountpointCsiRoleArn:
+    Value: !GetAtt Addons.Outputs.MountpointCsiRoleArn
+  CertificateArn:
+    Value: !Ref CertificateArn

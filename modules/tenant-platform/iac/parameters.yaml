@@ -1,0 +1,117 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Red Rover tenant Parameter Store prefix and managed parameter roles. String values only.
+Parameters:
+  ClientId:
+    Type: String
+    AllowedPattern: '^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$'
+  EnvironmentId:
+    Type: String
+    AllowedPattern: '^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$'
+Resources:
+  BootstrapParameter:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: !Sub '/red-rover/${ClientId}/${EnvironmentId}/config/platform'
+      Type: String
+      Description: Placeholder parameter proving the tenant parameters prefix
+      Value: !Sub '{"status":"installed","clientId":"${ClientId}","environmentId":"${EnvironmentId}"}'
+      Tags:
+        - Key: red-rover:clientId
+          Value: !Ref ClientId
+        - Key: red-rover:environmentId
+          Value: !Ref EnvironmentId
+
+  TenantParametersReadRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub 'RedRoverTenantParametersRead-${ClientId}-${EnvironmentId}'
+      Description: Operator read of the tenant parameters prefix. A solution pod reads only its own workloads prefix via Pod Identity.
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              AWS: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:root'
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: ReadTenantParameters
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: DescribePrefix
+                Effect: Allow
+                Action:
+                  - ssm:DescribeParameters
+                Resource: '*'
+              - Sid: ReadParameters
+                Effect: Allow
+                Action:
+                  - ssm:GetParameter
+                  - ssm:GetParameters
+                  - ssm:GetParametersByPath
+                Resource:
+                  - !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/red-rover/${ClientId}/${EnvironmentId}'
+                  - !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/red-rover/${ClientId}/${EnvironmentId}/*'
+      Tags:
+        - Key: red-rover:clientId
+          Value: !Ref ClientId
+        - Key: red-rover:environmentId
+          Value: !Ref EnvironmentId
+
+  TenantParametersAdminRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub 'RedRoverTenantParametersAdmin-${ClientId}-${EnvironmentId}'
+      Description: Create and update String parameters under the tenant prefix. SecureString is not used.
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              AWS: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:root'
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: AdminTenantParameters
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: ManageParameters
+                Effect: Allow
+                Action:
+                  - ssm:PutParameter
+                  - ssm:DeleteParameter
+                  - ssm:GetParameter
+                  - ssm:GetParameters
+                  - ssm:GetParametersByPath
+                  - ssm:AddTagsToResource
+                  - ssm:RemoveTagsFromResource
+                  - ssm:ListTagsForResource
+                  - ssm:LabelParameterVersion
+                Resource:
+                  - !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/red-rover/${ClientId}/${EnvironmentId}'
+                  - !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/red-rover/${ClientId}/${EnvironmentId}/*'
+              - Sid: DescribeParameters
+                Effect: Allow
+                Action:
+                  - ssm:DescribeParameters
+                Resource: '*'
+      Tags:
+        - Key: red-rover:clientId
+          Value: !Ref ClientId
+        - Key: red-rover:environmentId
+          Value: !Ref EnvironmentId
+
+Outputs:
+  ClientId:
+    Value: !Ref ClientId
+  EnvironmentId:
+    Value: !Ref EnvironmentId
+  ParametersPrefix:
+    Description: All tenant parameters must live under this name prefix
+    Value: !Sub '/red-rover/${ClientId}/${EnvironmentId}/'
+  BootstrapParameterName:
+    Value: !Ref BootstrapParameter
+  TenantParametersReadRoleArn:
+    Value: !GetAtt TenantParametersReadRole.Arn
+  TenantParametersAdminRoleArn:
+    Value: !GetAtt TenantParametersAdminRole.Arn

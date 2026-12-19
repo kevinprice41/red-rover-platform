@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 520" role="img" aria-labelledby="title desc">
+  <title id="title">Account security baseline</title>
+  <desc id="desc">Controls that install with Phase A, and the organization controls a vended account already receives from Control Tower.</desc>
+  <rect width="1180" height="520" fill="#f4f6f8"/>
+  <text x="40" y="42" font-family="ui-sans-serif, system-ui, sans-serif" font-size="22" font-weight="650" fill="#1b2430">Account security baseline</text>
+  <text x="40" y="68" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#5b6775">Phase A installs this baseline in every environment. A vended account already has the organization trail and Config from Control Tower.</text>
+
+  <rect x="40" y="100" width="540" height="180" rx="12" fill="#ffffff" stroke="#c5ced6"/>
+  <text x="60" y="132" font-family="ui-sans-serif, system-ui, sans-serif" font-size="15" font-weight="650" fill="#1b2430">Already on for a vended account</text>
+  <text x="60" y="164" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#5b6775">Organization CloudTrail management events · log archive</text>
+  <text x="60" y="188" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#5b6775">AWS Config recorder and landing-zone controls</text>
+  <text x="60" y="212" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#5b6775">Security roles in the audit account</text>
+  <text x="60" y="236" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#5b6775">Operator sign-in through IAM Identity Center</text>
+  <text x="60" y="260" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#5b6775">Customer-owned accounts create their own trail and recorder</text>
+
+  <rect x="600" y="100" width="540" height="180" rx="12" fill="#ffffff" stroke="#c5ced6"/>
+  <text x="620" y="132" font-family="ui-sans-serif, system-ui, sans-serif" font-size="15" font-weight="650" fill="#1b2430">Always on in the environment</text>
+  <text x="620" y="164" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#5b6775">S3 Block Public Access and EBS encryption by default</text>
+  <text x="620" y="188" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#5b6775">IMDSv2 hop limit 1</text>
+  <text x="620" y="212" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#5b6775">CloudTrail data events on both document stores</text>
+  <text x="620" y="236" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#5b6775">Resolver query logs kept 90 days</text>
+  <text x="620" y="260" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#5b6775">Access Analyzer in each Region this environment uses</text>
+
+  <rect x="40" y="304" width="260" height="176" rx="8" fill="#eef3f7" stroke="#b7c3ce"/>
+  <text x="60" y="336" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="650" fill="#1b2430">GuardDuty</text>
+  <text x="60" y="364" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">S3, EKS, malware</text>
+  <text x="60" y="384" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">Join org admin when it exists</text>
+
+  <rect x="320" y="304" width="260" height="176" rx="8" fill="#eef3f7" stroke="#b7c3ce"/>
+  <text x="340" y="336" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="650" fill="#1b2430">Security Hub</text>
+  <text x="340" y="364" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">Foundational Security</text>
+  <text x="340" y="384" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">Best Practices</text>
+
+  <rect x="600" y="304" width="260" height="176" rx="8" fill="#eef3f7" stroke="#b7c3ce"/>
+  <text x="620" y="336" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="650" fill="#1b2430">Inspector</text>
+  <text x="620" y="364" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">ECR and EC2 scanning</text>
+  <text x="620" y="384" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">Join org admin when it exists</text>
+
+  <rect x="880" y="304" width="260" height="176" rx="8" fill="#eef3f7" stroke="#b7c3ce"/>
+  <text x="900" y="336" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="650" fill="#1b2430">Security alarms</text>
+  <text x="900" y="364" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">Root sign-in, login failures</text>
+  <text x="900" y="384" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#5b6775">Trail stopped, unauthorized API</text>
+</svg>

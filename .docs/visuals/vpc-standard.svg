@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 780" role="img" aria-labelledby="title desc">
+  <title id="title">Standard VPC layout</title>
+  <desc id="desc">A /16 VPC carved into eight /20 subnets across two Availability Zones and four tiers, with optional internet gateway and NAT.</desc>
+  <rect width="1180" height="780" fill="#f4f6f8"/>
+  <text x="40" y="42" font-family="ui-sans-serif, system-ui, sans-serif" font-size="22" font-weight="650" fill="#1b2430">Standard VPC · example 10.64.0.0/16</text>
+  <text x="40" y="68" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#5b6775">The current template splits the /16 into eight /20s. Edge addresses stay reserved even when the network is private.</text>
+
+  <rect x="40" y="92" width="1100" height="648" rx="12" fill="#ffffff" stroke="#8aa0b3" stroke-width="2"/>
+  <text x="60" y="122" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="650" fill="#1b2430">VPC 10.64.0.0/16 · two Availability Zones</text>
+
+  <rect x="60" y="144" width="520" height="572" rx="10" fill="#f7fafc" stroke="#c5ced6"/>
+  <text x="80" y="172" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="650" fill="#1b2430">Zone A</text>
+  <rect x="600" y="144" width="520" height="572" rx="10" fill="#f7fafc" stroke="#c5ced6"/>
+  <text x="620" y="172" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="650" fill="#1b2430">Zone B</text>
+
+  <g font-family="ui-sans-serif, system-ui, sans-serif">
+    <rect x="80" y="192" width="480" height="112" rx="8" fill="#d9efe3" stroke="#7eae93"/>
+    <text x="100" y="220" font-size="14" font-weight="650" fill="#1b2430">Edge · 10.64.96.0/20</text>
+    <text x="100" y="244" font-size="12" fill="#3d5348">Internet gateway and NAT live here when public-gateway</text>
+    <text x="100" y="264" font-size="12" fill="#3d5348">kubernetes.io/role/elb=1 only when public</text>
+    <text x="100" y="284" font-size="12" fill="#3d5348">Public route table · default route to IGW when public</text>
+
+    <rect x="620" y="192" width="480" height="112" rx="8" fill="#d9efe3" stroke="#7eae93"/>
+    <text x="640" y="220" font-size="14" font-weight="650" fill="#1b2430">Edge · 10.64.112.0/20</text>
+    <text x="640" y="244" font-size="12" fill="#3d5348">One NAT gateway in this zone when EnableNat is true</text>
+    <text x="640" y="264" font-size="12" fill="#3d5348">Application default route stays in-zone</text>
+    <text x="640" y="284" font-size="12" fill="#3d5348">ALB placement for internet-facing Ingress</text>
+
+    <rect x="80" y="320" width="480" height="112" rx="8" fill="#d6e6f5" stroke="#7f9fbf"/>
+    <text x="100" y="348" font-size="14" font-weight="650" fill="#1b2430">Application · 10.64.0.0/20</text>
+    <text x="100" y="372" font-size="12" fill="#33485c">system, workload, admin node groups</text>
+    <text x="100" y="392" font-size="12" fill="#33485c">kubernetes.io/role/internal-elb=1</text>
+    <text x="100" y="412" font-size="12" fill="#33485c">Own route table · NAT only when enabled</text>
+
+    <rect x="620" y="320" width="480" height="112" rx="8" fill="#d6e6f5" stroke="#7f9fbf"/>
+    <text x="640" y="348" font-size="14" font-weight="650" fill="#1b2430">Application · 10.64.16.0/20</text>
+    <text x="640" y="372" font-size="12" fill="#33485c">API pods and internal load balancer</text>
+    <text x="640" y="392" font-size="12" fill="#33485c">S3 gateway route on this table</text>
+    <text x="640" y="412" font-size="12" fill="#33485c">Hybrid VPN / DX routes land here</text>
+
+    <rect x="80" y="448" width="480" height="112" rx="8" fill="#ece7f5" stroke="#9b90b5"/>
+    <text x="100" y="476" font-size="14" font-weight="650" fill="#1b2430">Endpoint · 10.64.32.0/20</text>
+    <text x="100" y="500" font-size="12" fill="#433c55">Interface endpoints for AWS APIs</text>
+    <text x="100" y="520" font-size="12" fill="#433c55">No default route · no S3 gateway route</text>
+    <text x="100" y="540" font-size="12" fill="#433c55">Bedrock endpoints when bedrock is listed</text>
+
+    <rect x="620" y="448" width="480" height="112" rx="8" fill="#ece7f5" stroke="#9b90b5"/>
+    <text x="640" y="476" font-size="14" font-weight="650" fill="#1b2430">Endpoint · 10.64.48.0/20</text>
+    <text x="640" y="500" font-size="12" fill="#433c55">Private DNS on each interface endpoint</text>
+    <text x="640" y="520" font-size="12" fill="#433c55">Hybrid inbound resolver when enabled</text>
+    <text x="640" y="540" font-size="12" fill="#433c55">Second VPC does not get Bedrock endpoints</text>
+
+    <rect x="80" y="576" width="480" height="112" rx="8" fill="#f6e6cc" stroke="#c4a36a"/>
+    <text x="100" y="604" font-size="14" font-weight="650" fill="#1b2430">Data · 10.64.64.0/20</text>
+    <text x="100" y="628" font-size="12" fill="#5a4630">data node group · taint workload=data</text>
+    <text x="100" y="648" font-size="12" fill="#5a4630">ClickHouse and graph runtime</text>
+    <text x="100" y="668" font-size="12" fill="#5a4630">S3 gateway · no default route · no NAT</text>
+
+    <rect x="620" y="576" width="480" height="112" rx="8" fill="#f6e6cc" stroke="#c4a36a"/>
+    <text x="640" y="604" font-size="14" font-weight="650" fill="#1b2430">Data · 10.64.80.0/20</text>
+    <text x="640" y="628" font-size="12" fill="#5a4630">Shared route table with zone A data</text>
+    <text x="640" y="648" font-size="12" fill="#5a4630">No edge security-group rule</text>
+    <text x="640" y="668" font-size="12" fill="#5a4630">No 0.0.0.0/0 ingress</text>
+  </g>
+</svg>

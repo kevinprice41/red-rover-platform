@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 680" role="img" aria-labelledby="title desc">
+  <title id="title">Recovery modes</title>
+  <desc id="desc">Mode az stays in one Region. backup-restore copies the vault. warm-standby builds standby stacks in the failover Region.</desc>
+  <rect width="1180" height="680" fill="#f4f6f8"/>
+  <text x="40" y="42" font-family="ui-sans-serif, system-ui, sans-serif" font-size="22" font-weight="650" fill="#1b2430">Recovery modes</text>
+  <text x="40" y="68" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#5b6775">A failover Region is a second Region in the same account. Templates today install mode az only.</text>
+
+  <g font-family="ui-sans-serif, system-ui, sans-serif">
+    <rect x="40" y="100" width="350" height="540" rx="10" fill="#ffffff" stroke="#c5ced6"/>
+    <rect x="40" y="100" width="350" height="56" rx="10" fill="#3d6b4f"/>
+    <text x="60" y="134" font-size="16" font-weight="650" fill="#ffffff">az · default</text>
+    <text x="60" y="184" font-size="13" fill="#1b2430">Active Region</text>
+    <text x="60" y="208" font-size="12" fill="#5b6775">Two Availability Zones</text>
+    <text x="60" y="228" font-size="12" fill="#5b6775">Daily vault, 35 days</text>
+    <text x="60" y="248" font-size="12" fill="#5b6775">Tag red-rover:backup=daily</text>
+    <text x="60" y="288" font-size="13" fill="#1b2430">Failover Region</text>
+    <text x="60" y="312" font-size="12" fill="#5b6775">Nothing</text>
+    <text x="60" y="352" font-size="13" fill="#1b2430">Region loss</text>
+    <text x="60" y="376" font-size="12" fill="#5b6775">Not a target</text>
+    <text x="60" y="416" font-size="13" fill="#1b2430">AZ loss</text>
+    <text x="60" y="440" font-size="12" fill="#5b6775">The other zone</text>
+    <text x="60" y="480" font-size="13" fill="#1b2430">Public DNS</text>
+    <text x="60" y="504" font-size="12" fill="#5b6775">Alias to the active ALB</text>
+    <text x="60" y="544" font-size="12" fill="#5b6775">Data that must stay in one</text>
+    <text x="60" y="564" font-size="12" fill="#5b6775">Region stays on this mode</text>
+
+    <rect x="415" y="100" width="350" height="540" rx="10" fill="#ffffff" stroke="#c5ced6"/>
+    <rect x="415" y="100" width="350" height="56" rx="10" fill="#3f6f8c"/>
+    <text x="435" y="134" font-size="16" font-weight="650" fill="#ffffff">backup-restore</text>
+    <text x="435" y="184" font-size="13" fill="#1b2430">Active Region</text>
+    <text x="435" y="208" font-size="12" fill="#5b6775">Same vault, plus copy action</text>
+    <text x="435" y="228" font-size="12" fill="#5b6775">Secret replicas, ECR replication</text>
+    <text x="435" y="288" font-size="13" fill="#1b2430">Failover Region</text>
+    <text x="435" y="312" font-size="12" fill="#5b6775">Vault, vault CMK, secrets CMK</text>
+    <text x="435" y="332" font-size="12" fill="#5b6775">No VPC or cluster until promotion</text>
+    <text x="435" y="372" font-size="13" fill="#1b2430">Region loss</text>
+    <text x="435" y="396" font-size="12" fill="#5b6775">RPO 24 hours · RTO 24 hours</text>
+    <text x="435" y="436" font-size="13" fill="#1b2430">Promotion</text>
+    <text x="435" y="460" font-size="12" fill="#5b6775">Install the release, restore vault,</text>
+    <text x="435" y="480" font-size="12" fill="#5b6775">restore dumps, move DNS</text>
+    <text x="435" y="520" font-size="12" fill="#5b6775">Operator-initiated</text>
+    <text x="435" y="540" font-size="12" fill="#5b6775">No automatic failback</text>
+
+    <rect x="790" y="100" width="350" height="540" rx="10" fill="#ffffff" stroke="#c5ced6"/>
+    <rect x="790" y="100" width="350" height="56" rx="10" fill="#8a5a2b"/>
+    <text x="810" y="134" font-size="16" font-weight="650" fill="#ffffff">warm-standby</text>
+    <text x="810" y="184" font-size="13" fill="#1b2430">Active Region</text>
+    <text x="810" y="208" font-size="12" fill="#5b6775">Replication with RTC</text>
+    <text x="810" y="228" font-size="12" fill="#5b6775">Hourly EBS copies, 7 days</text>
+    <text x="810" y="288" font-size="13" fill="#1b2430">Failover Region</text>
+    <text x="810" y="312" font-size="12" fill="#5b6775">Standby stacks at reduced size</text>
+    <text x="810" y="332" font-size="12" fill="#5b6775">Second private cluster</text>
+    <text x="810" y="352" font-size="12" fill="#5b6775">Workload desired size 0</text>
+    <text x="810" y="392" font-size="13" fill="#1b2430">Region loss</text>
+    <text x="810" y="416" font-size="12" fill="#5b6775">Object RPO 15 minutes</text>
+    <text x="810" y="436" font-size="12" fill="#5b6775">RTO 1 hour to serve</text>
+    <text x="810" y="476" font-size="13" fill="#1b2430">Public DNS</text>
+    <text x="810" y="500" font-size="12" fill="#5b6775">Alias stays on the active ALB</text>
+    <text x="810" y="520" font-size="12" fill="#5b6775">until promotion</text>
+    <text x="810" y="560" font-size="12" fill="#5b6775">Drills use drill.environmentDomain</text>
+  </g>
+</svg>

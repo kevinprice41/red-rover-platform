@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 720" role="img" aria-labelledby="title desc">
+  <title id="title">Platform layers from organization to Flux</title>
+  <desc id="desc">Seven layers: organization, account preparation, account store, Phase A, Phase B, Flux handoff, and GitOps.</desc>
+  <rect width="1100" height="720" fill="#f4f6f8"/>
+  <text x="40" y="42" font-family="ui-sans-serif, system-ui, sans-serif" font-size="22" font-weight="650" fill="#1b2430">Platform layers</text>
+  <text x="40" y="68" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#5b6775">Each layer has one owner. Later layers consume outputs. They do not recreate earlier layers.</text>
+
+  <g font-family="ui-sans-serif, system-ui, sans-serif">
+    <rect x="40" y="96" width="1020" height="72" rx="8" fill="#1f3b57"/>
+    <text x="60" y="126" font-size="15" font-weight="650" fill="#ffffff">1 · Organization</text>
+    <text x="60" y="148" font-size="13" fill="#d5e4f2">Management account, Organizations, Control Tower, Identity Center, Customers OU. Created once. Steps 1–5.</text>
+
+    <rect x="40" y="180" width="1020" height="72" rx="8" fill="#2c5274"/>
+    <text x="60" y="210" font-size="15" font-weight="650" fill="#ffffff">2 · Account preparation</text>
+    <text x="60" y="232" font-size="13" fill="#d5e4f2">Vend or customer-owned role, deployment-record tags, RedRoverTenantPlatformExecution. Step 6. Proof is step 7.</text>
+
+    <rect x="40" y="264" width="1020" height="72" rx="8" fill="#3d6b4f"/>
+    <text x="60" y="294" font-size="15" font-weight="650" fill="#ffffff">3 · Account store · always</text>
+    <text x="60" y="316" font-size="13" fill="#dceee3">account-root: tenant CMK, Secrets Manager, Parameter Store, read and admin roles. Not a solution flag.</text>
+
+    <rect x="40" y="348" width="1020" height="72" rx="8" fill="#3f6f8c"/>
+    <text x="60" y="378" font-size="15" font-weight="650" fill="#ffffff">4 · Phase A · when listed</text>
+    <text x="60" y="400" font-size="13" fill="#dceaf3">tenant-root: network, optional second VPC, document stores, account baseline. Requires the account store.</text>
+
+    <rect x="40" y="432" width="1020" height="72" rx="8" fill="#8a5a2b"/>
+    <text x="60" y="462" font-size="15" font-weight="650" fill="#ffffff">5 · Phase B · when listed</text>
+    <text x="60" y="484" font-size="13" fill="#f3e6d6">edge-root, eks-root, bedrock.yaml. EKS requires network. Bedrock requires network and eks.</text>
+
+    <rect x="40" y="516" width="1020" height="72" rx="8" fill="#5c4d7a"/>
+    <text x="60" y="546" font-size="15" font-weight="650" fill="#ffffff">6 · Flux handoff</text>
+    <text x="60" y="568" font-size="13" fill="#e6e0f0">Outputs, access entry, ECR, deploy-key secrets. CloudFormation stops. A private runner installs Flux.</text>
+
+    <rect x="40" y="600" width="1020" height="72" rx="8" fill="#4a5560"/>
+    <text x="60" y="630" font-size="15" font-weight="650" fill="#ffffff">7 · GitOps · outside this repository</text>
+    <text x="60" y="652" font-size="13" fill="#e4e8ec">Flux, load balancer controller, Ingress, Keycloak, model gateway, observability, product workloads.</text>
+  </g>
+</svg>
