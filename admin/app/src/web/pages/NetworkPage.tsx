@@ -28,7 +28,20 @@ type PlanProps = {
   install?: NetworkInstall | null;
 };
 
-const STEPS = ["Account", "Address", "Exposure", "Second network", "Hybrid", "Bedrock", "Release", "Review"] as const;
+const STEPS = [
+  "Account",
+  "External gateway",
+  "Ports",
+  "Egress",
+  "VPN",
+  "WAF",
+  "Internal network",
+  "Connectivity",
+  "Bedrock",
+  "Release",
+  "Review",
+] as const;
+const LAST = STEPS.length - 1;
 const CIDR16 = /^([0-9]{1,3}\.){2}0\.0\/16$/;
 const TEMPLATE_NAME = /^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$/;
 const ZONE = /^[a-z]{2}-[a-z]+-\d[a-z]$/;
@@ -40,18 +53,18 @@ export function NetworkPage({ document, onAction }: { document: ExperienceDocume
   const accounts = (document.slots.accounts.props.accounts || []) as AccountChoice[];
   const plan = document.slots.plan.props as PlanProps;
   const activity = document.slots.activity.props as { lines: LogLine[] };
-  const [step, setStep] = useState(plan.install ? 7 : 0);
+  const [step, setStep] = useState(plan.install ? LAST : 0);
   const [draft, setDraft] = useState(() => draftFrom(plan, document.region));
   const [reviewed, setReviewed] = useState(false);
   const [fieldError, setFieldError] = useState<string | null>(null);
 
   const installPhase = plan.install?.phase || null;
   const assembling = installPhase === "creating-change-set" || installPhase === "executing" || installPhase === "installed";
-  const [built, setBuilt] = useState(assembling ? 0 : 8);
+  const [built, setBuilt] = useState(assembling ? 0 : LAST);
 
   useEffect(() => {
     if (!assembling) {
-      setBuilt(8);
+      setBuilt(LAST);
       return;
     }
     setBuilt(0);
@@ -59,13 +72,13 @@ export function NetworkPage({ document, onAction }: { document: ExperienceDocume
     const timer = window.setInterval(() => {
       next += 1;
       setBuilt(next);
-      if (next >= 8) window.clearInterval(timer);
-    }, 280);
+      if (next >= LAST) window.clearInterval(timer);
+    }, 240);
     return () => window.clearInterval(timer);
   }, [assembling, installPhase]);
 
   const diagram = useMemo(
-    () => diagramState(draft, plan.install || null, step, plan, built, assembling && built < 8),
+    () => diagramState(draft, plan.install || null, step, plan, built, assembling && built < LAST),
     [draft, plan, step, built, assembling],
   );
 
@@ -76,7 +89,7 @@ export function NetworkPage({ document, onAction }: { document: ExperienceDocume
           <div>
             <p className="kicker">Network</p>
             <h1>Client <em>networks</em>.</h1>
-            <p className="lede">Choose a vended account whose record includes network. The form collects the decisions, and the diagram grows as those pieces are chosen.</p>
+            <p className="lede">Choose a vended account whose record includes network. The stepper asks the network questions, and the diagram grows as those pieces are chosen.</p>
           </div>
         </header>
         {accounts.length === 0 ? (
@@ -116,15 +129,21 @@ export function NetworkPage({ document, onAction }: { document: ExperienceDocume
   const install = plan.install || null;
   const busy = install ? ["preparing", "publishing", "creating-change-set", "executing"].includes(install.phase) : false;
   const namesReady = TEMPLATE_NAME.test(plan.clientId || "") && TEMPLATE_NAME.test(plan.environmentId || "");
+  const external = draft.exposure === "public-gateway";
 
   async function save() {
     return onAction("saveNetworkPlan", {
       environmentEntityId: plan.environmentEntityId,
       ...draft,
       workloadPort: Number(draft.workloadPort),
-      second: draft.secondOn ? draft.second : null,
+      postgresPort: Number(draft.postgresPort),
+      wafRateLimit: Number(draft.wafRateLimit),
+      second: draft.secondOn ? { ...draft.second, exposure: "private", enableNat: false } : null,
       vpn: draft.vpnOn ? draft.vpn : null,
       directConnect: draft.dxOn ? draft.directConnect : null,
+      enableWaf: external && draft.enableWaf,
+      connectIngress: draft.secondOn && draft.connectIngress,
+      connectEgress: draft.secondOn && draft.connectEgress,
     });
   }
 
@@ -135,10 +154,10 @@ export function NetworkPage({ document, onAction }: { document: ExperienceDocume
       return;
     }
     setFieldError(null);
-    if (step === 5) {
+    if (step === 8) {
       void save().then((saved) => {
         if (saved === false) return;
-        setStep(6);
+        setStep(9);
       });
       return;
     }
@@ -188,8 +207,22 @@ export function NetworkPage({ document, onAction }: { document: ExperienceDocume
 
           {step === 1 ? (
             <>
-              <h2>Where does the VPC sit?</h2>
-              <p className="hint">The template carves one aligned /16 across two Availability Zones. Edge, application, endpoint, and data subnets all come out of this prefix.</p>
+              <h2>Is an external gateway required?</h2>
+              <p className="hint">Yes creates a VPC on the Well-Architected layout: edge, application, endpoint, and data subnets across two zones, an internet gateway, and the security groups that connect those tiers. No keeps the same private tiers and reserves the edge addresses.</p>
+              <div className="choice-grid two">
+                <Choice
+                  pressed={!external}
+                  title="No external gateway"
+                  copy="Private VPC. No internet gateway. Internal load balancer later."
+                  onClick={() => setDraft({ ...draft, exposure: "private", enableNat: false, enableWaf: false })}
+                />
+                <Choice
+                  pressed={external}
+                  title="External gateway"
+                  copy="Internet gateway on the edge subnets. Public ingress is TCP 443. A public name is a later DNS step."
+                  onClick={() => setDraft({ ...draft, exposure: "public-gateway", enableWaf: true })}
+                />
+              </div>
               <Field label="VPC CIDR" hint="Aligned /16, such as 10.64.0.0/16">
                 <input value={draft.vpcCidr} onChange={(event) => setDraft({ ...draft, vpcCidr: event.target.value })} />
               </Field>
@@ -209,85 +242,67 @@ export function NetworkPage({ document, onAction }: { document: ExperienceDocume
 
           {step === 2 ? (
             <>
-              <h2>How is this network reached?</h2>
-              <p className="hint">Private keeps the edge addresses reserved. Public gateway attaches the internet gateway. NAT, when on, sits in those edge subnets and gives only the application tier a default route.</p>
-              <div className="choice-grid two">
-                <Choice
-                  pressed={draft.exposure === "private"}
-                  title="Private"
-                  copy="Internal load balancer. No internet gateway and no NAT."
-                  onClick={() => setDraft({ ...draft, exposure: "private", enableNat: false })}
-                />
-                <Choice
-                  pressed={draft.exposure === "public-gateway"}
-                  title="Public gateway"
-                  copy="Internet gateway on the edge subnets. A public name is a later DNS step."
-                  onClick={() => setDraft({ ...draft, exposure: "public-gateway" })}
-                />
-              </div>
+              <h2>Which ports may cross between subnets?</h2>
+              <p className="hint">The recommended set is already on. Edge to application uses the workload port. Application on EKS reaches ClickHouse and Postgres in the data subnet. Endpoint traffic stays on 443.</p>
+              <Field label="Workload port" hint="Recommended 443. Edge security groups open this port toward the application group.">
+                <input value={draft.workloadPort} onChange={(event) => setDraft({ ...draft, workloadPort: Number(event.target.value) })} />
+              </Field>
               <Choice
-                pressed={draft.enableNat}
-                disabled={draft.exposure !== "public-gateway"}
-                title="NAT gateways"
-                copy={draft.exposure === "public-gateway" ? "One NAT per edge subnet. Application tables get the default route. Data and endpoint tables do not." : "NAT needs a public gateway, because the NAT sits in an edge subnet with a route to the internet gateway."}
-                onClick={() => setDraft({ ...draft, enableNat: !draft.enableNat })}
+                pressed={draft.enableClickHouse}
+                title="ClickHouse on the data subnet"
+                copy="Recommended. Application group to data group on 8123, 8443, and 9000. Data nodes keep 9000 and 9009 for replication."
+                onClick={() => setDraft({ ...draft, enableClickHouse: !draft.enableClickHouse })}
               />
+              <Choice
+                pressed={draft.enablePostgres}
+                title="Postgres on the data subnet"
+                copy="Recommended. Application group to data group on the Postgres port."
+                onClick={() => setDraft({ ...draft, enablePostgres: !draft.enablePostgres })}
+              />
+              {draft.enablePostgres ? (
+                <Field label="Postgres port" hint="Recommended 5432">
+                  <input value={draft.postgresPort} onChange={(event) => setDraft({ ...draft, postgresPort: Number(event.target.value) })} />
+                </Field>
+              ) : null}
             </>
           ) : null}
 
           {step === 3 ? (
             <>
-              <h2>Is there a second network?</h2>
-              <p className="hint">A second VPC is peered to the first and needs its own /16. Bedrock endpoints stay on the first network, because private DNS does not cross the peering.</p>
+              <h2>Is internet egress required?</h2>
+              <p className="hint">NAT gateways sit in the edge subnets and need the internet gateway. Only the application tables get the default route. Data and endpoint tables stay without a default route. AWS API calls stay on VPC endpoints either way.</p>
               <div className="choice-grid two">
-                <Choice pressed={!draft.secondOn} title="One network" copy="Only the primary VPC." onClick={() => setDraft({ ...draft, secondOn: false })} />
-                <Choice pressed={draft.secondOn} title="Add a second network" copy="Peered VPC with its own exposure and NAT." onClick={() => setDraft({ ...draft, secondOn: true })} />
+                <Choice
+                  pressed={!draft.enableNat}
+                  title="No NAT"
+                  copy="The application tier has no default route to the internet."
+                  onClick={() => setDraft({ ...draft, enableNat: false })}
+                />
+                <Choice
+                  pressed={draft.enableNat}
+                  disabled={!external}
+                  title="Create NAT gateways"
+                  copy={external ? "One NAT per edge subnet. Application tables send 0.0.0.0/0 to the NAT in the same zone." : "NAT needs the external gateway, because the NAT sits in an edge subnet with a route to the internet gateway."}
+                  onClick={() => setDraft({ ...draft, enableNat: true })}
+                />
               </div>
-              {draft.secondOn ? (
-                <>
-                  <div className="grid-2">
-                    <Field label="Second CIDR" hint="Aligned /16, different from the first">
-                      <input value={draft.second.cidr} onChange={(event) => setDraft({ ...draft, second: { ...draft.second, cidr: event.target.value } })} />
-                    </Field>
-                    <Field label="Second name" hint="Short lowercase slug">
-                      <input value={draft.second.name} onChange={(event) => setDraft({ ...draft, second: { ...draft.second, name: event.target.value } })} />
-                    </Field>
-                  </div>
-                  <div className="choice-grid two">
-                    <Choice
-                      pressed={draft.second.exposure === "private"}
-                      title="Private"
-                      copy="No internet gateway on the second network."
-                      onClick={() => setDraft({ ...draft, second: { ...draft.second, exposure: "private", enableNat: false } })}
-                    />
-                    <Choice
-                      pressed={draft.second.exposure === "public-gateway"}
-                      title="Public gateway"
-                      copy="Its own internet gateway. Peering does not share the first gateway."
-                      onClick={() => setDraft({ ...draft, second: { ...draft.second, exposure: "public-gateway" } })}
-                    />
-                  </div>
-                  <Choice
-                    pressed={draft.second.enableNat}
-                    disabled={draft.second.exposure !== "public-gateway"}
-                    title="NAT on the second network"
-                    copy="Same rule as the first network. NAT requires that network’s public gateway."
-                    onClick={() => setDraft({ ...draft, second: { ...draft.second, enableNat: !draft.second.enableNat } })}
-                  />
-                </>
-              ) : null}
             </>
           ) : null}
 
           {step === 4 ? (
             <>
-              <h2>Does anything on premises need this VPC?</h2>
-              <p className="hint">VPN and Direct Connect attach a virtual private gateway. Routes land on the application tables only. AWS generates the VPN keys. Direct Connect uses a gateway that already exists.</p>
+              <h2>Is VPN access required?</h2>
+              <p className="hint">
+                {draft.secondOn
+                  ? "VPN attaches to the internal network, so that network is reachable through the virtual private gateway."
+                  : "VPN attaches a virtual private gateway to this VPC. If you later add an internal network, the VPN moves there."}
+                {" "}AWS generates the VPN keys. Direct Connect uses a gateway that already exists.
+              </p>
               <div className="choice-grid">
                 <Choice
                   pressed={!draft.vpnOn && !draft.dxOn}
-                  title="No on-premises path"
-                  copy="The VPC stays reachable only from its own network, and from the second VPC when that peering is on."
+                  title="No VPN"
+                  copy="The VPC stays reachable from its own network, and from the internal network only when connectivity is on."
                   onClick={() => setDraft({ ...draft, vpnOn: false, dxOn: false, enableHybridDns: false })}
                 />
                 <div className="choice-grid two">
@@ -338,6 +353,88 @@ export function NetworkPage({ document, onAction }: { document: ExperienceDocume
 
           {step === 5 ? (
             <>
+              <h2>Install WAF on the ingress?</h2>
+              <p className="hint">
+                {external
+                  ? "The Web ACL is created with the network. The later Ingress step associates it with the internet-facing load balancer. Logging redacts authorization and cookie headers."
+                  : "WAF sits on internet ingress. This network has no external gateway, so the Web ACL stays off."}
+              </p>
+              {external ? (
+                <>
+                  <div className="choice-grid two">
+                    <Choice pressed={!draft.enableWaf} title="No WAF" copy="Internet ingress still stops at the edge security group." onClick={() => setDraft({ ...draft, enableWaf: false, enableShieldAdvanced: false })} />
+                    <Choice pressed={draft.enableWaf} title="Install WAF" copy="Regional Web ACL for the public path." onClick={() => setDraft({ ...draft, enableWaf: true })} />
+                  </div>
+                  {draft.enableWaf ? (
+                    <>
+                      <Field label="Rate limit" hint="Requests per five minutes per IP. Default 2000.">
+                        <input value={draft.wafRateLimit} onChange={(event) => setDraft({ ...draft, wafRateLimit: Number(event.target.value) })} />
+                      </Field>
+                      <Choice pressed={draft.enableIpReputation} title="Amazon IP reputation" copy="Managed rule group for known bad addresses." onClick={() => setDraft({ ...draft, enableIpReputation: !draft.enableIpReputation })} />
+                      <Choice pressed={draft.enableCommonRules} title="Common rule set" copy="Managed rule group for common web exploits." onClick={() => setDraft({ ...draft, enableCommonRules: !draft.enableCommonRules })} />
+                      <Choice pressed={draft.enableKnownBadInputs} title="Known bad inputs" copy="Managed rule group for exploit payloads." onClick={() => setDraft({ ...draft, enableKnownBadInputs: !draft.enableKnownBadInputs })} />
+                      <Choice pressed={draft.enableShieldAdvanced} title="Shield Advanced later" copy="Records the intent. Association happens after the load balancer exists, and needs a Shield Advanced subscription." onClick={() => setDraft({ ...draft, enableShieldAdvanced: !draft.enableShieldAdvanced })} />
+                    </>
+                  ) : null}
+                </>
+              ) : (
+                <p className="hint">Continue. There is no internet ingress to protect.</p>
+              )}
+            </>
+          ) : null}
+
+          {step === 6 ? (
+            <>
+              <h2>Is an internal isolated network required?</h2>
+              <p className="hint">Yes adds a second set of subnets as its own VPC. That network has no internet gateway. VPN, when on, attaches here. NAT stays on the external network, because a NAT gateway needs an internet gateway. Isolated means this network does not share the external internet path unless you connect them on the next step.</p>
+              <div className="choice-grid two">
+                <Choice pressed={!draft.secondOn} title="No internal network" copy="Only the first VPC." onClick={() => setDraft({ ...draft, secondOn: false, connectIngress: false, connectEgress: false })} />
+                <Choice pressed={draft.secondOn} title="Internal isolated network" copy="Private subnets, no internet gateway. Reachable through VPN when VPN is on." onClick={() => setDraft({ ...draft, secondOn: true })} />
+              </div>
+              {draft.secondOn ? (
+                <div className="grid-2">
+                  <Field label="Internal CIDR" hint="Aligned /16, different from the first">
+                    <input value={draft.second.cidr} onChange={(event) => setDraft({ ...draft, second: { ...draft.second, cidr: event.target.value } })} />
+                  </Field>
+                  <Field label="Internal name" hint="Short lowercase slug">
+                    <input value={draft.second.name} onChange={(event) => setDraft({ ...draft, second: { ...draft.second, name: event.target.value } })} />
+                  </Field>
+                </div>
+              ) : null}
+            </>
+          ) : null}
+
+          {step === 7 ? (
+            <>
+              <h2>Should the internal network connect to the external subnets?</h2>
+              <p className="hint">
+                {draft.secondOn
+                  ? "Connectivity peers the two networks and opens the workload port between the application groups. Leave both off to keep the internal network isolated."
+                  : "There is no internal network, so there is nothing to connect."}
+              </p>
+              {draft.secondOn ? (
+                <>
+                  <Choice
+                    pressed={draft.connectIngress}
+                    title="Ingress from the external network"
+                    copy="The external application group may reach the internal application group on the workload port."
+                    onClick={() => setDraft({ ...draft, connectIngress: !draft.connectIngress })}
+                  />
+                  <Choice
+                    pressed={draft.connectEgress}
+                    title="Egress to the external network"
+                    copy="The internal application group may reach the external application group on the workload port. Internet egress then uses the external NAT when NAT is on."
+                    onClick={() => setDraft({ ...draft, connectEgress: !draft.connectEgress })}
+                  />
+                </>
+              ) : (
+                <p className="hint">Continue. The stack has one network.</p>
+              )}
+            </>
+          ) : null}
+
+          {step === 8 ? (
+            <>
               <h2>Should this VPC reach Bedrock privately?</h2>
               <p className="hint">
                 {plan.bedrockAvailable
@@ -369,10 +466,10 @@ export function NetworkPage({ document, onAction }: { document: ExperienceDocume
             </>
           ) : null}
 
-          {step === 6 ? (
+          {step === 9 ? (
             <>
               <h2>Where should the templates be published?</h2>
-              <p className="hint">Nested stacks need https URLs. The console publishes network, crypto, document store, account baseline, and tenant root, then waits for you to confirm the tenant can read that prefix.</p>
+              <p className="hint">Nested stacks need https URLs. The console publishes network, crypto, document store, account baseline, tenant root, and the WAF template, then waits for you to confirm the tenant can read that prefix.</p>
               <div className="grid-2">
                 <Field label="Release bucket" hint="Bucket the publisher can write">
                   <input value={draft.releaseBucket} onChange={(event) => setDraft({ ...draft, releaseBucket: event.target.value })} />
@@ -393,7 +490,7 @@ export function NetworkPage({ document, onAction }: { document: ExperienceDocume
                 </li>
                 <li data-state={install?.tenantRootTemplateUrl ? "done" : install?.s3PrefixListId ? "current" : "upcoming"}>
                   <b>Publish templates</b>
-                  <small>Five Phase A files, including tenant root.</small>
+                  <small>Phase A files, including tenant root and the WAF template.</small>
                   <button className="btn" type="button" disabled={busy || !install?.s3PrefixListId} onClick={() => onAction("publishNetworkTemplates", { entityId: install?.entityId })}>Publish templates</button>
                 </li>
                 <li data-state={install?.releaseReadable ? "done" : install?.tenantRootTemplateUrl ? "current" : "upcoming"}>
@@ -408,21 +505,25 @@ export function NetworkPage({ document, onAction }: { document: ExperienceDocume
             </>
           ) : null}
 
-          {step === 7 ? (
+          {step === 10 ? (
             <>
               <h2>{install?.phase === "installed" ? "The network is in the account." : "Review the change set."}</h2>
               <p className="hint">
                 {install?.phase === "installed"
-                  ? `VPC ${install.vpcId}${install.secondVpcId ? ` is peered to ${install.secondVpcId}` : ""}.`
-                  : "Phase A creates the VPC, the secrets key, both document stores, and the account baseline. Review the change set before it runs."}
+                  ? `VPC ${install.vpcId}${install.secondVpcId ? ` and internal network ${install.secondVpcId}` : ""}.`
+                  : "Phase A creates the VPC, the optional internal network, the Web ACL when WAF is on, the secrets key, both document stores, and the account baseline. Review the change set before it runs."}
               </p>
               <dl className="record facts-card">
                 <div><dt>CIDR</dt><dd>{draft.vpcCidr}</dd></div>
-                <div><dt>Exposure</dt><dd>{draft.exposure}{draft.enableNat ? " with NAT" : ""}</dd></div>
-                <div><dt>Second network</dt><dd>{draft.secondOn ? draft.second.cidr : "None"}</dd></div>
+                <div><dt>External gateway</dt><dd>{external ? "Yes" : "No"}{draft.enableNat ? " with NAT" : ""}</dd></div>
+                <div><dt>Ports</dt><dd>{portSummary(draft)}</dd></div>
+                <div><dt>VPN</dt><dd>{draft.vpnOn || draft.dxOn ? [draft.vpnOn ? "VPN" : "", draft.dxOn ? "Direct Connect" : ""].filter(Boolean).join(" · ") : "Off"}</dd></div>
+                <div><dt>WAF</dt><dd>{draft.enableWaf && external ? `On · ${draft.wafRateLimit}/5 min` : "Off"}</dd></div>
+                <div><dt>Internal network</dt><dd>{draft.secondOn ? draft.second.cidr : "None"}</dd></div>
+                <div><dt>Connectivity</dt><dd>{draft.secondOn ? connectivitySummary(draft) : "None"}</dd></div>
                 <div><dt>Bedrock</dt><dd>{draft.enableBedrock ? (draft.bedrockFips ? "FIPS endpoints" : "Standard endpoints") : "Off"}</dd></div>
                 <div><dt>VPC</dt><dd>{install?.vpcId || "Not created"}</dd></div>
-                {install?.secondVpcId ? <div><dt>Second VPC</dt><dd>{install.secondVpcId}</dd></div> : null}
+                {install?.secondVpcId ? <div><dt>Internal VPC</dt><dd>{install.secondVpcId}</dd></div> : null}
               </dl>
               <div className="prompt-nav">
                 <button className="btn primary" type="button" disabled={busy || !install?.releaseReadable} onClick={() => onAction("openNetworkChangeSet", { entityId: install?.entityId })}>
@@ -443,14 +544,14 @@ export function NetworkPage({ document, onAction }: { document: ExperienceDocume
             </>
           ) : null}
 
-          {step < 7 ? (
+          {step < LAST ? (
             <div className="prompt-nav">
               <button className="btn" type="button" disabled={step === 0} onClick={() => { setFieldError(null); setStep(step - 1); }}>Back</button>
               <button className="btn primary" type="button" disabled={step === 0 && !namesReady} onClick={advance}>Continue</button>
             </div>
           ) : (
             <div className="prompt-nav">
-              <button className="btn" type="button" onClick={() => setStep(6)}>Back</button>
+              <button className="btn" type="button" onClick={() => setStep(9)}>Back</button>
             </div>
           )}
         </section>
@@ -505,6 +606,9 @@ function draftFrom(plan: PlanProps, region: string) {
     exposure: install?.exposure || "private",
     enableNat: install?.enableNat || false,
     workloadPort: install?.workloadPort || 443,
+    enableClickHouse: install?.enableClickHouse ?? true,
+    enablePostgres: install?.enablePostgres ?? true,
+    postgresPort: install?.postgresPort || 5432,
     secondOn: Boolean(install?.second),
     second: install?.second || { cidr: "10.80.0.0/16", name: "internal", exposure: "private" as const, enableNat: false, workloadPort: 443 },
     vpnOn: Boolean(install?.vpn),
@@ -513,6 +617,14 @@ function draftFrom(plan: PlanProps, region: string) {
     directConnect: install?.directConnect || { gatewayId: "", acceptRoleArn: "" },
     hybridClientCidr: install?.hybridClientCidr || "",
     enableHybridDns: install?.enableHybridDns || false,
+    enableWaf: install?.enableWaf || false,
+    wafRateLimit: install?.wafRateLimit || 2000,
+    enableShieldAdvanced: install?.enableShieldAdvanced || false,
+    enableIpReputation: install?.enableIpReputation ?? true,
+    enableCommonRules: install?.enableCommonRules ?? true,
+    enableKnownBadInputs: install?.enableKnownBadInputs ?? true,
+    connectIngress: install?.connectIngress || false,
+    connectEgress: install?.connectEgress || false,
     enableBedrock: install?.enableBedrock || Boolean(plan.bedrockListed),
     bedrockFips: install?.bedrockFips || false,
     releaseBucket: install?.releaseBucket || "red-rover-releases",
@@ -522,6 +634,18 @@ function draftFrom(plan: PlanProps, region: string) {
 
 function entityOf(plan: PlanProps): string {
   return `net_${plan.clientId}_${plan.environmentId}`;
+}
+
+function portSummary(draft: Draft): string {
+  const ports = [`${draft.workloadPort} edge to application`];
+  if (draft.enableClickHouse) ports.push("ClickHouse 8123/8443/9000");
+  if (draft.enablePostgres) ports.push(`Postgres ${draft.postgresPort}`);
+  return ports.join(" · ");
+}
+
+function connectivitySummary(draft: Draft): string {
+  if (!draft.connectIngress && !draft.connectEgress) return "Isolated";
+  return [draft.connectIngress ? "Ingress" : "", draft.connectEgress ? "Egress" : ""].filter(Boolean).join(" · ");
 }
 
 function stepProblem(step: number, draft: Draft, plan: PlanProps, region: string): string | null {
@@ -537,8 +661,9 @@ function stepProblem(step: number, draft: Draft, plan: PlanProps, region: string
     if (!ZONE.test(draft.zoneA) || !ZONE.test(draft.zoneB) || draft.zoneA === draft.zoneB) return "Choose two different Availability Zones.";
     if (!draft.zoneA.startsWith(region) || !draft.zoneB.startsWith(region)) return `Both zones must be in ${region}.`;
   }
-  if (step === 3 && draft.secondOn) {
-    if (!CIDR16.test(draft.second.cidr) || draft.second.cidr === draft.vpcCidr) return "The second network needs its own aligned /16.";
+  if (step === 2) {
+    if (!Number.isInteger(Number(draft.workloadPort)) || Number(draft.workloadPort) < 1 || Number(draft.workloadPort) > 65535) return "Use a workload port from 1 to 65535.";
+    if (draft.enablePostgres && (!Number.isInteger(Number(draft.postgresPort)) || Number(draft.postgresPort) < 1 || Number(draft.postgresPort) > 65535)) return "Use a Postgres port from 1 to 65535.";
   }
   if (step === 4) {
     if (draft.vpnOn && !IPV4.test(draft.vpn.customerGatewayIp)) return "Use the public IPv4 address of the VPN device.";
@@ -548,7 +673,11 @@ function stepProblem(step: number, draft: Draft, plan: PlanProps, region: string
     if (draft.hybridClientCidr && !PREFIX.test(draft.hybridClientCidr)) return "Use a hybrid prefix such as 192.168.0.0/16.";
     if (draft.enableHybridDns && (!draft.hybridClientCidr || (!draft.vpnOn && !draft.dxOn))) return "Hybrid DNS needs the client prefix and VPN or Direct Connect.";
   }
-  if (step === 5 && draft.enableBedrock && !plan.bedrockAvailable) return "Bedrock needs EKS on this account.";
+  if (step === 5 && draft.enableWaf && draft.exposure === "public-gateway" && Number(draft.wafRateLimit) < 100) return "Use a WAF rate limit of at least 100.";
+  if (step === 6 && draft.secondOn) {
+    if (!CIDR16.test(draft.second.cidr) || draft.second.cidr === draft.vpcCidr) return "The internal network needs its own aligned /16.";
+  }
+  if (step === 8 && draft.enableBedrock && !plan.bedrockAvailable) return "Bedrock needs EKS on this account.";
   return null;
 }
 
@@ -562,28 +691,40 @@ function diagramState(
 ): DiagramModel {
   const show = (stage: number, ready: boolean) => (assembling ? built >= stage && ready : ready);
   const addressed = step >= 1 || Boolean(install);
-  const exposed = step >= 2 || Boolean(install);
+  const portsReady = step >= 2 || Boolean(install);
+  const ports: string[] = [];
+  if (portsReady) {
+    ports.push(`Edge → application ${draft.workloadPort}`);
+    if (draft.enableClickHouse) ports.push("Application → ClickHouse 8123/8443/9000");
+    if (draft.enablePostgres) ports.push(`Application → Postgres ${draft.postgresPort}`);
+  }
   return {
     account: plan.accountId || install?.accountId || "Account",
     region: plan.region || install?.region || "",
     cidr: show(1, addressed) ? draft.vpcCidr : "",
     zones: [draft.zoneA, draft.zoneB],
     vpc: show(1, addressed),
-    tiers: show(2, addressed),
-    exposureDecided: show(3, exposed),
-    gateway: show(3, draft.exposure === "public-gateway" && exposed),
-    nat: show(4, draft.enableNat && exposed),
-    endpoints: show(5, addressed),
-    bedrock: show(6, draft.enableBedrock && (step >= 5 || Boolean(install))),
+    tiers: show(1, addressed),
+    exposureDecided: show(1, addressed),
+    gateway: show(1, draft.exposure === "public-gateway" && addressed),
+    ports: show(2, portsReady) ? ports : [],
+    nat: show(3, draft.enableNat && addressed),
+    endpoints: show(1, addressed),
+    waf: show(5, draft.enableWaf && draft.exposure === "public-gateway" && (step >= 5 || Boolean(install))),
+    wafRateLimit: draft.wafRateLimit,
+    bedrock: show(8, draft.enableBedrock && (step >= 8 || Boolean(install))),
     bedrockFips: draft.bedrockFips,
-    hybridDns: show(7, draft.enableHybridDns && (step >= 4 || Boolean(install))),
-    hybrid: show(7, step >= 4 && (draft.vpnOn || draft.dxOn))
+    hybridDns: show(4, draft.enableHybridDns && (step >= 4 || Boolean(install))),
+    hybrid: show(4, (step >= 4 || Boolean(install)) && (draft.vpnOn || draft.dxOn))
       ? [draft.vpnOn ? "VPN" : "", draft.dxOn ? "Direct Connect" : ""].filter(Boolean).join(" · ")
       : null,
-    second: show(8, draft.secondOn && (step >= 3 || Boolean(install)))
-      ? { cidr: draft.second.cidr, exposure: draft.second.exposure, nat: draft.second.enableNat }
+    hybridOnInternal: Boolean(draft.secondOn && (draft.vpnOn || draft.dxOn)),
+    second: show(6, draft.secondOn && (step >= 6 || Boolean(install)))
+      ? { cidr: draft.second.cidr, name: draft.second.name }
       : null,
-    phaseA: show(8, step >= 6 || Boolean(install)),
+    connectIngress: draft.connectIngress && (step >= 7 || Boolean(install)),
+    connectEgress: draft.connectEgress && (step >= 7 || Boolean(install)),
+    phaseA: show(9, step >= 9 || Boolean(install)),
     activeStep: step,
     assembling,
     built,

@@ -41,7 +41,7 @@ Confirm the account:
 
 ```bash
 export TENANT_ACCOUNT_ID='123456789012'   # customer environment from step 6
-bash modules/tenant-platform/scripts/08-install-tenant-platform/00-check-tenant-account.sh
+bash .docs/setup/08-install-tenant-platform/00-check-tenant-account.sh
 ```
 
 ## 1. Deploy the execution role
@@ -49,7 +49,7 @@ bash modules/tenant-platform/scripts/08-install-tenant-platform/00-check-tenant-
 Step 6 may already have created this stack. Re-running the script is a no-op when it has.
 
 ```bash
-bash modules/tenant-platform/scripts/08-install-tenant-platform/02-deploy-execution-role.sh
+bash .docs/setup/08-install-tenant-platform/02-deploy-execution-role.sh
 export EXECUTION_ROLE_ARN="$(aws cloudformation describe-stacks \
   --stack-name red-rover-tenant-platform-execution \
   --query "Stacks[0].Outputs[?OutputKey=='ExecutionRoleArn'].OutputValue" \
@@ -59,7 +59,7 @@ export EXECUTION_ROLE_ARN="$(aws cloudformation describe-stacks \
 ## 2. Publish nested templates
 
 ```bash
-bash modules/tenant-platform/scripts/08-install-tenant-platform/03-publish-release.sh
+bash .docs/setup/08-install-tenant-platform/03-publish-release.sh
 # exports CRYPTO_TEMPLATE_URL, PARAMETERS_TEMPLATE_URL, ACCOUNT_ROOT_TEMPLATE_URL,
 # NETWORK_TEMPLATE_URL, DOCUMENT_STORE_TEMPLATE_URL, TENANT_ROOT_TEMPLATE_URL
 ```
@@ -71,7 +71,7 @@ Grant the tenant account (or execution role) `s3:GetObject` on the release prefi
 This step runs for every customer environment, including an account whose solution list is empty.
 
 ```bash
-bash modules/tenant-platform/scripts/08-install-tenant-platform/04-install-account-root.sh
+bash .docs/setup/08-install-tenant-platform/04-install-account-root.sh
 ```
 
 Review the change set, then confirm. Record `TenantKeyArn`, `SecretsPrefix`, and `ParametersPrefix`.
@@ -79,7 +79,7 @@ Review the change set, then confirm. Record `TenantKeyArn`, `SecretsPrefix`, and
 ## 4. Verify the account store
 
 ```bash
-bash modules/tenant-platform/scripts/08-install-tenant-platform/05-verify-account-store.sh
+bash .docs/setup/08-install-tenant-platform/05-verify-account-store.sh
 ```
 
 Checks: bootstrap secret readable after assuming the secrets read role; bootstrap parameter readable after assuming the parameters read role.
@@ -95,7 +95,7 @@ export VPC_CIDR=10.64.0.0/16
 export ZONE_A=us-east-1a
 export ZONE_B=us-east-1b
 export EXPOSURE_MODE=private
-bash modules/tenant-platform/scripts/08-install-tenant-platform/01-prepare-network-inputs.sh
+bash .docs/setup/08-install-tenant-platform/01-prepare-network-inputs.sh
 ```
 
 Export the printed `S3_PREFIX_LIST_ID` and `FLOW_LOG_BUCKET_ARN` (the script can create a retained flow-log bucket in this account when `FLOW_LOG_BUCKET_ARN` is unset).
@@ -103,7 +103,7 @@ Export the printed `S3_PREFIX_LIST_ID` and `FLOW_LOG_BUCKET_ARN` (the script can
 ## 6. Install tenant-root
 
 ```bash
-bash modules/tenant-platform/scripts/08-install-tenant-platform/04-install-tenant-root.sh
+bash .docs/setup/08-install-tenant-platform/04-install-tenant-root.sh
 ```
 
 The script reads `TenantKeyArn` and `SecretsPrefix` from `red-rover-tenant-account`. Review the change set, then confirm. Record all stack outputs.
@@ -111,7 +111,7 @@ The script reads `TenantKeyArn` and `SecretsPrefix` from `red-rover-tenant-accou
 ## 7. Verify Phase A
 
 ```bash
-bash modules/tenant-platform/scripts/08-install-tenant-platform/05-verify-tenant-platform.sh
+bash .docs/setup/08-install-tenant-platform/05-verify-tenant-platform.sh
 ```
 
 Checks: VPC exists with eight subnets; Secrets Manager and SSM endpoints available; bootstrap secret readable after assuming the read role.

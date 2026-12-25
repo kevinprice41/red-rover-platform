@@ -83,6 +83,7 @@ export interface AwsOps {
     documentStoreTemplateUrl: string;
     accountBaselineTemplateUrl: string;
     tenantRootTemplateUrl: string;
+    wafTemplateUrl: string;
   }>;
   openNetworkChangeSet(
     input: {

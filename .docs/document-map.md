@@ -10,10 +10,12 @@ flowchart TB
   Arch["architecture.md"]
   Map["document-map.md"]
   Walk["operations/walkthrough.md"]
+  Guide["guide/README.md"]
 
   Hub --> Arch
   Hub --> Map
   Hub --> Walk
+  Hub --> Guide
 
   subgraph capability [Capability designs]
     Own["design/ownership.md"]
@@ -27,6 +29,8 @@ flowchart TB
     Sec["design/security.md"]
     Rec["design/recovery.md"]
     Git["design/gitops-handoff.md"]
+    Ver["design/versioning.md"]
+    Ev["design/evaluations.md"]
   end
 
   Arch --> Own
@@ -40,6 +44,8 @@ flowchart TB
   Ten --> Sec
   Ten --> Rec
   Eks --> Git
+  Git --> Ver
+  Ver --> Ev
 
   subgraph modules [Module contracts]
     MA["modules/management-account"]
@@ -57,7 +63,7 @@ flowchart TB
 
   subgraph impl [Implementation]
     Iac["modules/*/iac"]
-    Scripts["modules/*/scripts"]
+    Scripts[".docs/setup and step 9 scripts"]
     Admin["admin/app"]
   end
 
@@ -100,6 +106,8 @@ These pages are written to be read in order. Each one points at the module contr
 | [design/security.md](design/security.md) | Account baseline, detective controls, Well-Architected defaults |
 | [design/recovery.md](design/recovery.md) | AZ loss, Region modes, promotion, home-Region outage |
 | [design/gitops-handoff.md](design/gitops-handoff.md) | What CloudFormation leaves for Flux, GitHub Actions, and the cluster platform |
+| [design/versioning.md](design/versioning.md) | Factory release, platform revision, document versions, generations, graph nodes, hub registry, harness capabilities, and the pin set on a run |
+| [design/evaluations.md](design/evaluations.md) | Cluster evaluation service, harness `/v1/evals` API, scoped case runs, storage, and platform follow-ons |
 
 ## Module contracts
 
@@ -116,6 +124,8 @@ These pages are written to be read in order. Each one points at the module contr
 | Document | Role |
 | --- | --- |
 | [operations/README.md](operations/README.md) | How to run an install |
+| [guide/README.md](guide/README.md) | Page-by-page operator path through the first network |
+| [setup/README.md](setup/README.md) | Operator scripts for steps 2–8 |
 | [operations/walkthrough.md](operations/walkthrough.md) | Steps 1–9 with prerequisites and outcomes |
 | [admin/README.md](admin/README.md) | Console purpose, scripts versus backend, and how to run it |
 | [admin/architecture.md](admin/architecture.md) | Console layers, commands, records, and deployed install path |
@@ -128,7 +138,8 @@ These pages are written to be read in order. Each one points at the module contr
 | [modules/control-tower/iac](../modules/control-tower/iac/) | Runbooks 04 and 06, admin vend flow |
 | [modules/deployment-foundation/iac](../modules/deployment-foundation/iac/) | Runbook 07, admin proof flow |
 | [modules/tenant-platform/iac](../modules/tenant-platform/iac/) | Runbooks 08 and 09, admin network flow |
-| [modules/*/scripts](../modules/) | Matching runbooks |
+| [.docs/setup](setup/README.md) | Operator scripts for steps 2–8 |
+| [modules/tenant-platform/scripts/09-install-tenant-eks](../modules/tenant-platform/scripts/09-install-tenant-eks/) | Step 9 runbook |
 | [admin/app](../admin/app/) | Administration console |
 
 ## How to change the platform

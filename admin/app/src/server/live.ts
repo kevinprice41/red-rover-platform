@@ -416,6 +416,7 @@ export class LiveAws implements AwsOps {
       documentStoreTemplateUrl: "document-store.yaml",
       accountBaselineTemplateUrl: "account-baseline.yaml",
       tenantRootTemplateUrl: "tenant-root.yaml",
+      wafTemplateUrl: "edge-waf.yaml",
     } as const;
     const urls = {
       networkTemplateUrl: "",
@@ -423,6 +424,7 @@ export class LiveAws implements AwsOps {
       documentStoreTemplateUrl: "",
       accountBaselineTemplateUrl: "",
       tenantRootTemplateUrl: "",
+      wafTemplateUrl: "",
     };
     const base = `https://s3.${input.region}.amazonaws.com/${input.bucket}/${input.prefix}`;
     for (const [key, file] of Object.entries(files)) {

@@ -72,8 +72,8 @@ Load balancers, workloads, data, and a peered network connect by security group 
 | --- | --- | --- |
 | External edge | TCP 443 from the internet, only when `public-gateway` | Workload port to the application group and the EKS node group |
 | Internal edge | TCP 443 from the application group, a peered application group, and `hybridClientCidr` | Workload port to the application group and the EKS node group |
-| Application | Workload port from both edge groups and a peered application group | TCP 443 to endpoints and the S3 prefix list. ClickHouse ports 8123, 8443, 9000 to the data group |
-| Data | 8123, 8443, 9000 from the application group. 9000 and 9009 from itself | TCP 443 to endpoints and the S3 prefix list. 9000 and 9009 to itself |
+| Application | Workload port from both edge groups and a peered application group | TCP 443 to endpoints and the S3 prefix list. ClickHouse ports 8123, 8443, 9000 and Postgres 5432 to the data group when those ports are on |
+| Data | 8123, 8443, 9000 and Postgres from the application group. 9000 and 9009 from itself | TCP 443 to endpoints and the S3 prefix list. 9000 and 9009 to itself |
 | Endpoint | TCP 443 from the application group, the data group, and the EKS node group | None |
 
 ## Optional paths
@@ -85,7 +85,7 @@ Omit the object and the path is not created.
 | VPN | Virtual private gateway, customer gateway, one Site-to-Site VPN. AWS generates the pre-shared keys. | The customer’s on-premises device. The template does not accept a VPN key. |
 | Direct Connect | Association of this VPC’s virtual private gateway to an existing Direct Connect gateway | A new physical connection, LAG, or hosted virtual interface |
 | Hybrid DNS | Inbound Route 53 Resolver on the endpoint subnets | An outbound resolver rule |
-| Second network | Peered VPC. Routes on both application tables. Each application group references the other. | Shared internet, NAT, VPN, or Direct Connect. Each network attaches its own. |
+| Internal network | Private VPC with no internet gateway. Optional peering and application-group rules in the chosen directions. VPN attaches here when both are chosen. | Shared internet or NAT. NAT stays on the external network. |
 
 A third network is another install of the network template with `PeerVpcId` set. The first network in `tenant-root` is the one EKS uses.
 

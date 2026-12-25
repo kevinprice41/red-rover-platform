@@ -10,8 +10,8 @@ Start with the documentation hub: [.docs/README.md](.docs/README.md). The archit
 
 | Path | Contents |
 | --- | --- |
-| [`.docs/`](.docs/) | Architecture, design, runbooks, and operator guidance |
-| [`modules/`](modules/) | CloudFormation templates and install scripts |
+| [`.docs/`](.docs/) | Architecture, design, runbooks, operator guide, and setup scripts |
+| [`modules/`](modules/) | CloudFormation templates, plus step 9 install scripts |
 | [`admin/app/`](admin/app/) | Administration console |
 
 Cluster GitOps charts, Flux repositories, and product workloads belong in [red-rover-gitops](https://github.com/kevinprice41/red-rover-gitops). This repository stops at the Flux handoff: a private EKS cluster, ECR, identity hooks, and the outputs a runner needs to install Flux.
@@ -25,4 +25,4 @@ Cluster GitOps charts, Flux repositories, and product workloads belong in [red-r
 5. Account store, network, and document stores
 6. Edge, EKS, and Bedrock when the deployment record lists them
 
-The ordered walkthrough is [.docs/operations/walkthrough.md](.docs/operations/walkthrough.md).
+Start the first organization and network with the [operator guide](.docs/guide/README.md). The ordered walkthrough, including edge and EKS, is [.docs/operations/walkthrough.md](.docs/operations/walkthrough.md).

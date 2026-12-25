@@ -1,6 +1,6 @@
 # Administration
 
-Operator console for vending a customer environment, proving the foundation release, and installing the client network. It is another way to run the same steps as the platform runbooks. Those runbooks, scripts, and templates stay where they are.
+Operator console for vending a customer environment, proving the foundation release, and installing the client network. It is another way to run the same steps as the platform runbooks. Those runbooks stay in `.docs/modules`. Operator scripts for those steps live in [`.docs/setup`](../setup/README.md). Templates stay in `modules/`.
 
 Start from the [documentation hub](../README.md). The console architecture is [architecture.md](architecture.md). The network slice is [plan.md](plan.md).
 
@@ -16,9 +16,9 @@ This slice covers three instructions:
 | --- | --- |
 | [Register the Customers OU and vend a customer environment](../modules/control-tower/runbooks/06-customer-environment.md) | Resolve baselines, register Customers once, resolve Account Factory, vend one account, verify its parent, tag the deployment record, record the Identity Center assignment, deploy the catalog execution role in that account |
 | [Install the foundation proof](../modules/deployment-foundation/runbooks/07-foundation-proof.md) | Publish the proof release, install it in the vended account and in an independent account, upgrade both, then delete both proof stacks |
-| [Install tenant platform (Phase A)](../modules/tenant-platform/runbooks/08-install-tenant-platform.md) | Collect the network decisions, resolve the S3 prefix list and flow-log bucket, publish the five Phase A templates, confirm the tenant can read that prefix, review the change set, then install `red-rover-tenant-platform` |
+| [Install tenant platform (Phase A)](../modules/tenant-platform/runbooks/08-install-tenant-platform.md) | Collect the network decisions, resolve the S3 prefix list and flow-log bucket, publish the Phase A templates, confirm the tenant can read that prefix, review the change set, then install `red-rover-tenant-platform` |
 
-EKS, DNS, certificates, and WAF are not in this console yet. Those stay on [runbook 09](../modules/tenant-platform/runbooks/09-install-tenant-eks.md).
+EKS, DNS, certificates, and load-balancer association are not in this console yet. Those stay on [runbook 09](../modules/tenant-platform/runbooks/09-install-tenant-eks.md). The Web ACL can be created with the network when the external gateway asks for WAF.
 
 ## How it sits on the design system
 
@@ -32,7 +32,7 @@ The runbook scripts stay the CLI, customer-owned, and break-glass path. A deploy
 
 | Path | Who runs it | How AWS is called |
 | --- | --- | --- |
-| Runbook scripts | Operator or customer administrator on a workstation | `bash modules/.../scripts/...` |
+| Runbook scripts | Operator or customer administrator on a workstation | `bash .docs/setup/...` for steps 2–8, then `bash modules/tenant-platform/scripts/09-install-tenant-eks/...` |
 | Console, local or deployed | Operator in the browser | Backend domain code reads the YAML and calls AWS |
 
 The procedure is the same: same templates, same order, same change-set review. The runtime is different. Nested stacks still need `https` URLs, so both paths publish templates to S3 before the change set.
@@ -41,7 +41,7 @@ The procedure is the same: same templates, same order, same change-set review. T
 
 The console does not copy templates into its own source, and it does not shell out to the runbook scripts. Locally it reads the YAML from `modules/`.
 
-When the console is deployed, ship the five Phase A files beside the server and set `ADMIN_TEMPLATE_ROOT` to that directory, to `modules/tenant-platform/iac`, or to a copy of the modules tree. Nested stacks still need `https` URLs, so the console publishes `network.yaml`, `crypto.yaml`, `document-store.yaml`, `account-baseline.yaml`, and `tenant-root.yaml` to the release prefix before the change set. The operator confirms the tenant can read that prefix. The console does not change the bucket policy.
+When the console is deployed, ship the Phase A files beside the server and set `ADMIN_TEMPLATE_ROOT` to that directory, to `modules/tenant-platform/iac`, or to a copy of the modules tree. Nested stacks still need `https` URLs, so the console publishes `network.yaml`, `crypto.yaml`, `document-store.yaml`, `account-baseline.yaml`, `tenant-root.yaml`, and `edge-waf.yaml` to the release prefix before the change set. The operator confirms the tenant can read that prefix. The console does not change the bucket policy.
 
 ![Release and change set](../visuals/release-and-console.svg)
 
@@ -58,7 +58,7 @@ npm run dev
 
 Open `http://127.0.0.1:5173`. The console starts in **rehearsal**. Rehearsal walks the runbooks and writes a local record. It does not call AWS.
 
-`npm run check` runs the rehearsal path headlessly: one Customers OU, one vended account, two foundation stack ids, the same release on both paths, deletion with the account still enrolled, then a public-gateway network with NAT and a second VPC.
+`npm run check` runs the rehearsal path headlessly: one Customers OU, one vended account, two foundation stack ids, the same release on both paths, deletion with the account still enrolled, then a public-gateway network with NAT, WAF, Postgres, and an internal VPC.
 
 ## Live mode
 

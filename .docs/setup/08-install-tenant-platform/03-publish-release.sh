@@ -8,7 +8,7 @@ export AWS_PAGER=""
 : "${RELEASE_PREFIX:?}"
 : "${TEMPLATE_DIR:?}"
 
-for f in crypto.yaml parameters.yaml account-root.yaml network.yaml document-store.yaml account-baseline.yaml tenant-root.yaml; do
+for f in crypto.yaml parameters.yaml account-root.yaml network.yaml document-store.yaml account-baseline.yaml tenant-root.yaml edge-waf.yaml; do
   aws s3 cp "${TEMPLATE_DIR}/${f}" "s3://${RELEASE_BUCKET}/${RELEASE_PREFIX}/${f}"
 done
 
@@ -20,3 +20,4 @@ printf 'NETWORK_TEMPLATE_URL=%s/network.yaml\n' "$base"
 printf 'DOCUMENT_STORE_TEMPLATE_URL=%s/document-store.yaml\n' "$base"
 printf 'ACCOUNT_BASELINE_TEMPLATE_URL=%s/account-baseline.yaml\n' "$base"
 printf 'TENANT_ROOT_TEMPLATE_URL=%s/tenant-root.yaml\n' "$base"
+printf 'WAF_TEMPLATE_URL=%s/edge-waf.yaml\n' "$base"

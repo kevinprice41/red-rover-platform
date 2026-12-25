@@ -13,6 +13,8 @@ This page is the whole picture. Read the drawings in order. Open a [capability d
 | Installing for the first time | [Walkthrough](operations/walkthrough.md) | The numbered runbook for the current step |
 | Operating the console | [Admin architecture](admin/architecture.md) | [Admin README](admin/README.md) |
 | Wiring Flux | [GitOps handoff](design/gitops-handoff.md) | Cluster outputs from step 9 |
+| Understanding version pins | [Versioning](design/versioning.md) | [Evaluations](design/evaluations.md) |
+| Designing cluster evaluations | [Evaluations](design/evaluations.md) | [Versioning](design/versioning.md) |
 
 ## Purpose
 
@@ -249,6 +251,10 @@ CloudFormation stops when the customer environment is ready for [red-rover-gitop
 
 Detail: [gitops-handoff](design/gitops-handoff.md).
 
+## Versioning and evaluations
+
+After the handoff, a run pins a factory release, a platform revision, a hub generation, graph nodes at that generation, and harness capability versions. Those pins are [versioning](design/versioning.md). Evaluations of those pins run on the cluster and are created, started, and read through the harness API. That design is [evaluations](design/evaluations.md). CloudFormation still does not apply the evaluation Deployment. It does own the ClickHouse users, Pod Identity, and `agents/eval/` follow-ons that install needs.
+
 ## Security baseline
 
 ![Account security baseline](visuals/security-baseline.svg)
@@ -273,5 +279,7 @@ Detail: [security](design/security.md).
 | Environment contract | [design/tenant-environment.md](design/tenant-environment.md) | [tenant-platform/design.md](modules/tenant-platform/design.md) |
 | Network, stores, edge, EKS, Bedrock | capability pages | [design-environment.md](modules/tenant-platform/design-environment.md), [design-eks.md](modules/tenant-platform/design-eks.md) |
 | Recovery | [design/recovery.md](design/recovery.md) | [disaster-recovery/design.md](modules/disaster-recovery/design.md) |
+| Version pins | [design/versioning.md](design/versioning.md) | Hub, graph, and harness contracts named on that page |
+| Evaluations | [design/evaluations.md](design/evaluations.md) | GitOps instance, harness `/v1/evals`, AWS follow-ons |
 | Automation inventory | [tenant-platform/automation.md](modules/tenant-platform/automation.md) | same |
 | Drawings | [visuals/](visuals/README.md) | same |

@@ -42,6 +42,22 @@ Parameters:
     MinValue: 1
     MaxValue: 65535
     Description: Port the edge security groups may open toward workloads. Load balancers listen on 443.
+  EnableClickHousePorts:
+    Type: String
+    Default: 'true'
+    AllowedValues: ['true', 'false']
+    Description: Open ClickHouse ports 8123, 8443, and 9000 from the application group to the data group. Replication 9000 and 9009 stay on the data group.
+  EnablePostgres:
+    Type: String
+    Default: 'true'
+    AllowedValues: ['true', 'false']
+    Description: Open Postgres from the application group to the data group.
+  PostgresPort:
+    Type: Number
+    Default: 5432
+    MinValue: 1
+    MaxValue: 65535
+    Description: Postgres port on the data group. Used when EnablePostgres is true.
   EnableBedrock:
     Type: String
     Default: 'false'
@@ -126,6 +142,16 @@ Parameters:
     Default: ''
     AllowedPattern: '^$|^sg-[0-9a-f]+$'
     Description: Workload security group in the peered VPC. Traffic crosses only by a reference to this group.
+  PeerAllowIngress:
+    Type: String
+    Default: 'true'
+    AllowedValues: ['true', 'false']
+    Description: When peering is on, the peered workload group may reach this network on the workload port.
+  PeerAllowEgress:
+    Type: String
+    Default: 'true'
+    AllowedValues: ['true', 'false']
+    Description: When peering is on, this workload group may reach the peered workload group on the workload port.
 Rules:
   DistinctZones:
     Assertions:
@@ -195,6 +221,14 @@ Conditions:
   PeerRouteTableB: !And
     - !Condition Peer
     - !Not [!Equals [!Ref PeerWorkloadRouteTableIdB, '']]
+  PeerIngress: !And
+    - !Condition Peer
+    - !Equals [!Ref PeerAllowIngress, 'true']
+  PeerEgress: !And
+    - !Condition Peer
+    - !Equals [!Ref PeerAllowEgress, 'true']
+  ClickHousePorts: !Equals [!Ref EnableClickHousePorts, 'true']
+  Postgres: !Equals [!Ref EnablePostgres, 'true']
   NatGateways: !And
     - !Equals [!Ref EnableNat, 'true']
     - !Condition PublicEdge
@@ -556,7 +590,7 @@ Resources:
   DataGroup:
     Type: AWS::EC2::SecurityGroup
     Properties:
-      GroupDescription: Red Rover data tier. ClickHouse and the graph runtime. No edge or internet ingress.
+      GroupDescription: Red Rover data tier. ClickHouse, Postgres, and the graph runtime. No edge or internet ingress.
       VpcId: !Ref Vpc
       SecurityGroupEgress:
         - IpProtocol: tcp
@@ -575,6 +609,7 @@ Resources:
   # Application APIs reach ClickHouse. The graph engine is scheduled on this group and reads the same store.
   DataFromApplicationHttp:
     Type: AWS::EC2::SecurityGroupIngress
+    Condition: ClickHousePorts
     Properties:
       GroupId: !Ref DataGroup
       SourceSecurityGroupId: !Ref ClientGroup
@@ -584,6 +619,7 @@ Resources:
       Description: Application group to ClickHouse HTTP
   DataFromApplicationHttps:
     Type: AWS::EC2::SecurityGroupIngress
+    Condition: ClickHousePorts
     Properties:
       GroupId: !Ref DataGroup
       SourceSecurityGroupId: !Ref ClientGroup
@@ -593,6 +629,7 @@ Resources:
       Description: Application group to ClickHouse HTTPS
   DataFromApplicationNative:
     Type: AWS::EC2::SecurityGroupIngress
+    Condition: ClickHousePorts
     Properties:
       GroupId: !Ref DataGroup
       SourceSecurityGroupId: !Ref ClientGroup
@@ -602,6 +639,7 @@ Resources:
       Description: Application group to ClickHouse native
   ApplicationToDataHttp:
     Type: AWS::EC2::SecurityGroupEgress
+    Condition: ClickHousePorts
     Properties:
       GroupId: !Ref ClientGroup
       DestinationSecurityGroupId: !Ref DataGroup
@@ -611,6 +649,7 @@ Resources:
       Description: Application group to ClickHouse HTTP
   ApplicationToDataHttps:
     Type: AWS::EC2::SecurityGroupEgress
+    Condition: ClickHousePorts
     Properties:
       GroupId: !Ref ClientGroup
       DestinationSecurityGroupId: !Ref DataGroup
@@ -620,6 +659,7 @@ Resources:
       Description: Application group to ClickHouse HTTPS
   ApplicationToDataNative:
     Type: AWS::EC2::SecurityGroupEgress
+    Condition: ClickHousePorts
     Properties:
       GroupId: !Ref ClientGroup
       DestinationSecurityGroupId: !Ref DataGroup
@@ -627,8 +667,29 @@ Resources:
       FromPort: 9000
       ToPort: 9000
       Description: Application group to ClickHouse native
+  DataFromApplicationPostgres:
+    Type: AWS::EC2::SecurityGroupIngress
+    Condition: Postgres
+    Properties:
+      GroupId: !Ref DataGroup
+      SourceSecurityGroupId: !Ref ClientGroup
+      IpProtocol: tcp
+      FromPort: !Ref PostgresPort
+      ToPort: !Ref PostgresPort
+      Description: Application group to Postgres
+  ApplicationToDataPostgres:
+    Type: AWS::EC2::SecurityGroupEgress
+    Condition: Postgres
+    Properties:
+      GroupId: !Ref ClientGroup
+      DestinationSecurityGroupId: !Ref DataGroup
+      IpProtocol: tcp
+      FromPort: !Ref PostgresPort
+      ToPort: !Ref PostgresPort
+      Description: Application group to Postgres
   DataReplicationNative:
     Type: AWS::EC2::SecurityGroupIngress
+    Condition: ClickHousePorts
     Properties:
       GroupId: !Ref DataGroup
       SourceSecurityGroupId: !Ref DataGroup
@@ -638,6 +699,7 @@ Resources:
       Description: ClickHouse native between data nodes
   DataReplicationInterserver:
     Type: AWS::EC2::SecurityGroupIngress
+    Condition: ClickHousePorts
     Properties:
       GroupId: !Ref DataGroup
       SourceSecurityGroupId: !Ref DataGroup
@@ -647,6 +709,7 @@ Resources:
       Description: ClickHouse interserver replication
   DataReplicationEgressNative:
     Type: AWS::EC2::SecurityGroupEgress
+    Condition: ClickHousePorts
     Properties:
       GroupId: !Ref DataGroup
       DestinationSecurityGroupId: !Ref DataGroup
@@ -656,6 +719,7 @@ Resources:
       Description: ClickHouse native between data nodes
   DataReplicationEgressInterserver:
     Type: AWS::EC2::SecurityGroupEgress
+    Condition: ClickHousePorts
     Properties:
       GroupId: !Ref DataGroup
       DestinationSecurityGroupId: !Ref DataGroup
@@ -726,7 +790,7 @@ Resources:
       Description: VPN or Direct Connect clients to the internal load balancer
   InternalEdgeFromPeer:
     Type: AWS::EC2::SecurityGroupIngress
-    Condition: Peer
+    Condition: PeerIngress
     DependsOn: VpcPeering
     Properties:
       GroupId: !Ref InternalEdgeGroup
@@ -755,7 +819,7 @@ Resources:
       Description: Internal load balancer to workloads
   WorkloadFromPeer:
     Type: AWS::EC2::SecurityGroupIngress
-    Condition: Peer
+    Condition: PeerIngress
     DependsOn: VpcPeering
     Properties:
       GroupId: !Ref ClientGroup
@@ -766,7 +830,7 @@ Resources:
       Description: Peered workload group to this workload group
   PeerFromWorkload:
     Type: AWS::EC2::SecurityGroupIngress
-    Condition: Peer
+    Condition: PeerEgress
     DependsOn: VpcPeering
     Properties:
       GroupId: !Ref PeerWorkloadGroupId
@@ -777,7 +841,7 @@ Resources:
       Description: This workload group to the peered workload group
   WorkloadToPeer:
     Type: AWS::EC2::SecurityGroupEgress
-    Condition: Peer
+    Condition: PeerEgress
     DependsOn: VpcPeering
     Properties:
       GroupId: !Ref ClientGroup

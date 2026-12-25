@@ -28,7 +28,7 @@ Finish [Create the Identity Center administrator](05-identity-center-administrat
 - A Red Rover operator for the account’s break-glass SSO user (not a person at the client)
 - Client id, environment name, and solution list for this environment
 
-Replace `acme` / `primary` with the real client and environment. Commands live in [scripts/06-customer-environment](../../../../modules/control-tower/scripts/06-customer-environment). Templates: [workload-ou.yaml](../../../../modules/control-tower/iac/workload-ou.yaml), [workload-account.yaml](../../../../modules/control-tower/iac/workload-account.yaml).
+Replace `acme` / `primary` with the real client and environment. Commands live in [`.docs/setup/06-customer-environment`](../../../../.docs/setup/06-customer-environment). Templates: [workload-ou.yaml](../../../../modules/control-tower/iac/workload-ou.yaml), [workload-account.yaml](../../../../modules/control-tower/iac/workload-account.yaml).
 
 ```bash
 export AWS_REGION=us-east-1
@@ -39,7 +39,7 @@ export TEMPLATE_DIR="$PWD/modules/control-tower/iac"
 ## 1. Resolve baseline ARNs
 
 ```bash
-bash modules/control-tower/scripts/06-customer-environment/01-resolve-baselines.sh
+bash .docs/setup/06-customer-environment/01-resolve-baselines.sh
 ```
 
 Export the printed values:
@@ -55,7 +55,7 @@ export IDENTITY_CENTER_ENABLED_BASELINE_ARN=...
 
 ```bash
 export OU_NAME=Customers
-bash modules/control-tower/scripts/06-customer-environment/02-deploy-workload-ou.sh
+bash .docs/setup/06-customer-environment/02-deploy-workload-ou.sh
 ```
 
 Record the `AccountFactoryTarget` output. You need it for Account Factory. Register this OU once. Do not create another workload OU for a later environment.
@@ -63,7 +63,7 @@ Record the `AccountFactoryTarget` output. You need it for Account Factory. Regis
 ## 3. Resolve Account Factory product IDs
 
 ```bash
-bash modules/control-tower/scripts/06-customer-environment/03-resolve-account-factory.sh
+bash .docs/setup/06-customer-environment/03-resolve-account-factory.sh
 ```
 
 Export `PRODUCT_ID`, `PROVISIONING_ARTIFACT_ID`, and `PATH_ID`.
@@ -80,13 +80,13 @@ export SSO_USER_EMAIL='cloud-owner@your-domain'
 export SSO_USER_FIRST_NAME=Cloud
 export SSO_USER_LAST_NAME=Owner
 export SOLUTIONS='network,eks'
-bash modules/control-tower/scripts/06-customer-environment/04-vend-account.sh
+bash .docs/setup/06-customer-environment/04-vend-account.sh
 ```
 
 `SOLUTIONS` is a comma-separated list of what this environment will receive (`network`, `edge`, `eks`). Leave it empty when the account should stay at the baseline until a later decision. Wait until the provisioned product is `AVAILABLE`, then:
 
 ```bash
-bash modules/control-tower/scripts/06-customer-environment/05-verify-account.sh
+bash .docs/setup/06-customer-environment/05-verify-account.sh
 ```
 
 The parent of the account is the Customers OU.
@@ -97,7 +97,7 @@ Still in the management account. `ACCOUNT_ID` is the id printed by step 4.
 
 ```bash
 export ACCOUNT_ID='123456789012'
-bash modules/control-tower/scripts/06-customer-environment/06-tag-account.sh
+bash .docs/setup/06-customer-environment/06-tag-account.sh
 ```
 
 Tags on the account: `red-rover:clientId`, `red-rover:environmentId`, `red-rover:solutions`. The installer reads `red-rover:solutions`. The OU does not select solutions.
@@ -119,7 +119,7 @@ Switch to a session **in the new account** (the operator permission set, or `AWS
 ```bash
 export AWS_REGION=us-east-1
 export TEMPLATE_DIR="$PWD/modules/tenant-platform/iac"
-bash modules/tenant-platform/scripts/08-install-tenant-platform/02-deploy-execution-role.sh
+bash .docs/setup/08-install-tenant-platform/02-deploy-execution-role.sh
 ```
 
 Step 8 runs this same script. A second deploy is a no-op when the stack already exists.

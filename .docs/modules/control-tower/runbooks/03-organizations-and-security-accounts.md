@@ -18,7 +18,7 @@ You need:
   - Log archive, for example `aws-log-archive@your-domain`
   - Audit, for example `aws-audit@your-domain`
 
-Commands live in [scripts/03-organizations-and-security-accounts](../../../../modules/control-tower/scripts/03-organizations-and-security-accounts). Export the home Region for every command in this guide:
+Commands live in [`.docs/setup/03-organizations-and-security-accounts`](../../../../.docs/setup/03-organizations-and-security-accounts). Export the home Region for every command in this guide:
 
 ```bash
 export AWS_REGION=us-east-1
@@ -36,7 +36,7 @@ bash 00-check-administrator.sh
 
 ## 1. Enable Organizations
 
-Run [01-create-organization.sh](../../../../modules/control-tower/scripts/03-organizations-and-security-accounts/01-create-organization.sh):
+Run [01-create-organization.sh](../../../../.docs/setup/03-organizations-and-security-accounts/01-create-organization.sh):
 
 ```bash
 bash 01-create-organization.sh
@@ -53,7 +53,7 @@ Root ID:
 
 ## 2. Create the Security OU
 
-Run [02-create-security-ou.sh](../../../../modules/control-tower/scripts/03-organizations-and-security-accounts/02-create-security-ou.sh):
+Run [02-create-security-ou.sh](../../../../.docs/setup/03-organizations-and-security-accounts/02-create-security-ou.sh):
 
 ```bash
 bash 02-create-security-ou.sh
@@ -67,7 +67,7 @@ Security OU ID:
 
 ## 3. Create the log archive and audit accounts
 
-Set the mailbox addresses, then run [03-create-security-accounts.sh](../../../../modules/control-tower/scripts/03-organizations-and-security-accounts/03-create-security-accounts.sh):
+Set the mailbox addresses, then run [03-create-security-accounts.sh](../../../../.docs/setup/03-organizations-and-security-accounts/03-create-security-accounts.sh):
 
 ```bash
 export LOG_ARCHIVE_EMAIL='aws-log-archive@your-domain'
@@ -88,7 +88,7 @@ Audit email:
 
 ## 4. Verify the tree
 
-Run [04-verify-security-accounts.sh](../../../../modules/control-tower/scripts/03-organizations-and-security-accounts/04-verify-security-accounts.sh):
+Run [04-verify-security-accounts.sh](../../../../.docs/setup/03-organizations-and-security-accounts/04-verify-security-accounts.sh):
 
 ```bash
 bash 04-verify-security-accounts.sh

@@ -17,12 +17,27 @@ Parameters:
     Default: 'false'
     AllowedValues: ['true', 'false']
     Description: When true, outputs instruct operators to protect ALB + public zone after ALB exists (subscription required)
+  EnableIpReputation:
+    Type: String
+    Default: 'true'
+    AllowedValues: ['true', 'false']
+  EnableCommonRules:
+    Type: String
+    Default: 'true'
+    AllowedValues: ['true', 'false']
+  EnableKnownBadInputs:
+    Type: String
+    Default: 'true'
+    AllowedValues: ['true', 'false']
   PublicHostedZoneId:
     Type: String
     Default: ''
     Description: Optional public hosted zone ID for Shield Advanced DNS protection notes
 Conditions:
   ShieldAdvancedEnabled: !Equals [!Ref EnableShieldAdvanced, 'true']
+  IpReputation: !Equals [!Ref EnableIpReputation, 'true']
+  CommonRules: !Equals [!Ref EnableCommonRules, 'true']
+  KnownBadInputs: !Equals [!Ref EnableKnownBadInputs, 'true']
 Resources:
   WafLogGroup:
     Type: AWS::Logs::LogGroup
@@ -84,42 +99,51 @@ Resources:
         CloudWatchMetricsEnabled: true
         MetricName: !Sub 'red-rover-${ClientId}-${EnvironmentId}-edge'
       Rules:
-        - Name: AWSManagedRulesAmazonIpReputationList
-          Priority: 0
-          OverrideAction:
-            None: {}
-          Statement:
-            ManagedRuleGroupStatement:
-              VendorName: AWS
-              Name: AWSManagedRulesAmazonIpReputationList
-          VisibilityConfig:
-            SampledRequestsEnabled: true
-            CloudWatchMetricsEnabled: true
-            MetricName: AWSManagedRulesAmazonIpReputationList
-        - Name: AWSManagedRulesCommonRuleSet
-          Priority: 1
-          OverrideAction:
-            None: {}
-          Statement:
-            ManagedRuleGroupStatement:
-              VendorName: AWS
-              Name: AWSManagedRulesCommonRuleSet
-          VisibilityConfig:
-            SampledRequestsEnabled: true
-            CloudWatchMetricsEnabled: true
-            MetricName: AWSManagedRulesCommonRuleSet
-        - Name: AWSManagedRulesKnownBadInputsRuleSet
-          Priority: 2
-          OverrideAction:
-            None: {}
-          Statement:
-            ManagedRuleGroupStatement:
-              VendorName: AWS
-              Name: AWSManagedRulesKnownBadInputsRuleSet
-          VisibilityConfig:
-            SampledRequestsEnabled: true
-            CloudWatchMetricsEnabled: true
-            MetricName: AWSManagedRulesKnownBadInputsRuleSet
+        - !If
+          - IpReputation
+          - Name: AWSManagedRulesAmazonIpReputationList
+            Priority: 0
+            OverrideAction:
+              None: {}
+            Statement:
+              ManagedRuleGroupStatement:
+                VendorName: AWS
+                Name: AWSManagedRulesAmazonIpReputationList
+            VisibilityConfig:
+              SampledRequestsEnabled: true
+              CloudWatchMetricsEnabled: true
+              MetricName: AWSManagedRulesAmazonIpReputationList
+          - !Ref AWS::NoValue
+        - !If
+          - CommonRules
+          - Name: AWSManagedRulesCommonRuleSet
+            Priority: 1
+            OverrideAction:
+              None: {}
+            Statement:
+              ManagedRuleGroupStatement:
+                VendorName: AWS
+                Name: AWSManagedRulesCommonRuleSet
+            VisibilityConfig:
+              SampledRequestsEnabled: true
+              CloudWatchMetricsEnabled: true
+              MetricName: AWSManagedRulesCommonRuleSet
+          - !Ref AWS::NoValue
+        - !If
+          - KnownBadInputs
+          - Name: AWSManagedRulesKnownBadInputsRuleSet
+            Priority: 2
+            OverrideAction:
+              None: {}
+            Statement:
+              ManagedRuleGroupStatement:
+                VendorName: AWS
+                Name: AWSManagedRulesKnownBadInputsRuleSet
+            VisibilityConfig:
+              SampledRequestsEnabled: true
+              CloudWatchMetricsEnabled: true
+              MetricName: AWSManagedRulesKnownBadInputsRuleSet
+          - !Ref AWS::NoValue
         - Name: RateLimitPerIp
           Priority: 3
           Action:

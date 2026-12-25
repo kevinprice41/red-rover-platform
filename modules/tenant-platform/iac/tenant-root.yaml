@@ -31,6 +31,19 @@ Parameters:
     Default: 443
     MinValue: 1
     MaxValue: 65535
+  EnableClickHousePorts:
+    Type: String
+    Default: 'true'
+    AllowedValues: ['true', 'false']
+  EnablePostgres:
+    Type: String
+    Default: 'true'
+    AllowedValues: ['true', 'false']
+  PostgresPort:
+    Type: Number
+    Default: 5432
+    MinValue: 1
+    MaxValue: 65535
   CustomerGatewayIp:
     Type: String
     Default: ''
@@ -121,6 +134,46 @@ Parameters:
     Type: String
     Default: 'false'
     AllowedValues: ['true', 'false']
+  ConnectNetworks:
+    Type: String
+    Default: 'true'
+    AllowedValues: ['true', 'false']
+    Description: Peer the internal network to the external network. Off leaves the internal network isolated.
+  ConnectIngress:
+    Type: String
+    Default: 'true'
+    AllowedValues: ['true', 'false']
+    Description: External application group may reach the internal application group.
+  ConnectEgress:
+    Type: String
+    Default: 'true'
+    AllowedValues: ['true', 'false']
+    Description: Internal application group may reach the external application group.
+  EnableWaf:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['true', 'false']
+    Description: Create the regional Web ACL for the internet ingress. Association happens when the load balancer exists.
+  WafRateLimit:
+    Type: Number
+    Default: 2000
+    MinValue: 100
+  EnableShieldAdvanced:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['true', 'false']
+  EnableIpReputation:
+    Type: String
+    Default: 'true'
+    AllowedValues: ['true', 'false']
+  EnableCommonRules:
+    Type: String
+    Default: 'true'
+    AllowedValues: ['true', 'false']
+  EnableKnownBadInputs:
+    Type: String
+    Default: 'true'
+    AllowedValues: ['true', 'false']
   EnableBedrock:
     Type: String
     Default: 'false'
@@ -145,6 +198,10 @@ Parameters:
   NetworkTemplateUrl:
     Type: String
     AllowedPattern: 'https://.+'
+  WafTemplateUrl:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^https://.+'
   DocumentStoreTemplateUrl:
     Type: String
     AllowedPattern: 'https://.+'
@@ -176,6 +233,15 @@ Rules:
 Conditions:
   Bedrock: !Equals [!Ref EnableBedrock, 'true']
   HasSecondNetwork: !Not [!Equals [!Ref SecondVpcCidr, '']]
+  NetworksConnected: !And
+    - !Condition HasSecondNetwork
+    - !Equals [!Ref ConnectNetworks, 'true']
+  HasWaf: !And
+    - !Equals [!Ref EnableWaf, 'true']
+    - !Not [!Equals [!Ref WafTemplateUrl, '']]
+    - !Or
+      - !Equals [!Ref ExposureMode, public-edge]
+      - !Equals [!Ref ExposureMode, public-gateway]
   HasVpn: !Not [!Equals [!Ref CustomerGatewayIp, '']]
   HasDirectConnect: !Not [!Equals [!Ref DirectConnectGatewayId, '']]
   SecondHasVpn: !And
@@ -201,6 +267,9 @@ Resources:
         ExposureMode: !Ref ExposureMode
         NetworkName: !Ref NetworkName
         WorkloadPort: !Ref WorkloadPort
+        EnableClickHousePorts: !Ref EnableClickHousePorts
+        EnablePostgres: !Ref EnablePostgres
+        PostgresPort: !Ref PostgresPort
         EnableBedrock: !Ref EnableBedrock
         BedrockFips: !Ref BedrockFips
         CustomerGatewayIp: !Ref CustomerGatewayIp
@@ -231,6 +300,9 @@ Resources:
         FlowLogBucketArn: !Ref FlowLogBucketArn
         ExposureMode: !Ref SecondExposureMode
         WorkloadPort: !Ref SecondWorkloadPort
+        EnableClickHousePorts: !Ref EnableClickHousePorts
+        EnablePostgres: !Ref EnablePostgres
+        PostgresPort: !Ref PostgresPort
         EnableBedrock: 'false'
         BedrockFips: 'false'
         CustomerGatewayIp: !Ref SecondCustomerGatewayIp
@@ -244,11 +316,27 @@ Resources:
         HybridClientCidr: !Ref SecondHybridClientCidr
         EnableHybridDns: !Ref SecondEnableHybridDns
         EnableNat: !Ref SecondEnableNat
-        PeerVpcId: !GetAtt Network.Outputs.VpcId
-        PeerVpcCidr: !Ref VpcCidr
-        PeerWorkloadRouteTableId: !GetAtt Network.Outputs.WorkloadRouteTableId
-        PeerWorkloadRouteTableIdB: !GetAtt Network.Outputs.WorkloadRouteTableIdB
-        PeerWorkloadGroupId: !GetAtt Network.Outputs.EndpointClientGroupId
+        PeerVpcId: !If [NetworksConnected, !GetAtt Network.Outputs.VpcId, '']
+        PeerVpcCidr: !If [NetworksConnected, !Ref VpcCidr, '']
+        PeerWorkloadRouteTableId: !If [NetworksConnected, !GetAtt Network.Outputs.WorkloadRouteTableId, '']
+        PeerWorkloadRouteTableIdB: !If [NetworksConnected, !GetAtt Network.Outputs.WorkloadRouteTableIdB, '']
+        PeerWorkloadGroupId: !If [NetworksConnected, !GetAtt Network.Outputs.EndpointClientGroupId, '']
+        PeerAllowIngress: !Ref ConnectIngress
+        PeerAllowEgress: !Ref ConnectEgress
+  EdgeWaf:
+    Type: AWS::CloudFormation::Stack
+    Condition: HasWaf
+    Properties:
+      TemplateURL: !Ref WafTemplateUrl
+      TimeoutInMinutes: 20
+      Parameters:
+        ClientId: !Ref ClientId
+        EnvironmentId: !Ref EnvironmentId
+        RateLimit: !Ref WafRateLimit
+        EnableShieldAdvanced: !Ref EnableShieldAdvanced
+        EnableIpReputation: !Ref EnableIpReputation
+        EnableCommonRules: !Ref EnableCommonRules
+        EnableKnownBadInputs: !Ref EnableKnownBadInputs
   DocumentStore:
     Type: AWS::CloudFormation::Stack
     Properties:
@@ -313,6 +401,9 @@ Outputs:
     Value: !Ref EnableNat
   WorkloadPort:
     Value: !Ref WorkloadPort
+  WebACLArn:
+    Condition: HasWaf
+    Value: !GetAtt EdgeWaf.Outputs.WebACLArn
   VpnConnectionId:
     Condition: HasVpn
     Value: !GetAtt Network.Outputs.VpnConnectionId

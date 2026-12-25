@@ -17,6 +17,8 @@ These pages tie the module contracts together. Read them after [architecture](..
 | [security.md](security.md) | Which controls are always on? | [security-baseline.svg](../visuals/security-baseline.svg) |
 | [recovery.md](recovery.md) | What happens when a zone, a Region, or the home Region fails? | [recovery-modes.svg](../visuals/recovery-modes.svg) |
 | [gitops-handoff.md](gitops-handoff.md) | Where does this repository stop? | [gitops-handoff.svg](../visuals/gitops-handoff.svg) |
+| [versioning.md](versioning.md) | How do factory releases, generations, graph nodes, and registry versions fit together? | — |
+| [evaluations.md](evaluations.md) | How does the cluster store and run evaluations, with the harness as the caller API? | — |
 
 ## How these pages relate to the contracts
 
@@ -29,3 +31,5 @@ These pages tie the module contracts together. Read them after [architecture](..
 | EKS | [design-eks.md](../modules/tenant-platform/design-eks.md) | same | [09](../modules/tenant-platform/runbooks/09-install-tenant-eks.md) |
 | Recovery | [disaster-recovery/design.md](../modules/disaster-recovery/design.md) | Mode `az` in tenant templates | Not a walkthrough step |
 | GitOps handoff | [design-environment.md](../modules/tenant-platform/design-environment.md#flux-handoff) | Outputs from Phase B | After [09](../modules/tenant-platform/runbooks/09-install-tenant-eks.md) |
+| Versioning | Hub, graph, and harness contracts named on that page | None in this repository | After the cluster is handed to GitOps |
+| Evaluations | [evaluations.md](evaluations.md) | ClickHouse users, Pod Identity, and `agents/eval/` follow-ons | After the harness is on the cluster |

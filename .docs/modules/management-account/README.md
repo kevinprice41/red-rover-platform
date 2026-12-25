@@ -11,6 +11,6 @@ This module is walkthrough steps 1–2. It creates the account that later become
 1. [01-aws-account](runbooks/01-aws-account.md)
 2. [02-iam-administrator](runbooks/02-iam-administrator.md)
 
-Scripts: [modules/management-account/scripts/02-iam-administrator](../../../modules/management-account/scripts/02-iam-administrator)
+Scripts: [.docs/setup/02-iam-administrator](../../setup/02-iam-administrator)
 
 Start from the [walkthrough](../../operations/walkthrough.md). Next module: [control-tower](../control-tower/).

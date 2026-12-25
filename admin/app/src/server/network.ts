@@ -29,11 +29,22 @@ export type NetworkDraft = {
   exposure: string;
   enableNat: boolean;
   workloadPort: number;
+  enableClickHouse: boolean;
+  enablePostgres: boolean;
+  postgresPort: number;
   second: SecondNetworkPlan | null;
   vpn: VpnPlan | null;
   directConnect: DirectConnectPlan | null;
   hybridClientCidr: string;
   enableHybridDns: boolean;
+  enableWaf: boolean;
+  wafRateLimit: number;
+  enableShieldAdvanced: boolean;
+  enableIpReputation: boolean;
+  enableCommonRules: boolean;
+  enableKnownBadInputs: boolean;
+  connectIngress: boolean;
+  connectEgress: boolean;
   enableBedrock: boolean;
   bedrockFips: boolean;
   releaseBucket: string;
@@ -77,6 +88,7 @@ export async function saveNetworkPlan(store: Store, port: AwsOps, draft: Network
     documentStoreTemplateUrl: null,
     accountBaselineTemplateUrl: null,
     tenantRootTemplateUrl: null,
+    wafTemplateUrl: null,
     releaseReadable: false,
     changeSetName: null,
     changeSetType: null,
@@ -300,6 +312,10 @@ function validate(draft: NetworkDraft, environment: CustomerEnvironment, region:
   if (!Number.isInteger(workloadPort) || workloadPort < 1 || workloadPort > 65535) {
     throw new AdminProblem(422, "schema-violation", "Workload port is not usable", "Use a port from 1 to 65535.");
   }
+  const postgresPort = Number(draft.postgresPort || 5432);
+  if (!Number.isInteger(postgresPort) || postgresPort < 1 || postgresPort > 65535) {
+    throw new AdminProblem(422, "schema-violation", "Postgres port is not usable", "Use a port from 1 to 65535.");
+  }
   const second = draft.second ? validateSecond(draft.second, vpcCidr) : null;
   const vpn = draft.vpn ? validateVpn(draft.vpn) : null;
   const directConnect = draft.directConnect ? validateDirectConnect(draft.directConnect) : null;
@@ -310,6 +326,13 @@ function validate(draft: NetworkDraft, environment: CustomerEnvironment, region:
   if (draft.enableHybridDns && (!hybridClientCidr || (!vpn && !directConnect))) {
     throw new AdminProblem(422, "schema-violation", "Hybrid DNS is missing a path", "Hybrid DNS needs the client prefix and VPN or Direct Connect.");
   }
+  const enableWaf = draft.enableWaf && exposure === "public-gateway";
+  const wafRateLimit = Number(draft.wafRateLimit || 2000);
+  if (enableWaf && (!Number.isInteger(wafRateLimit) || wafRateLimit < 100)) {
+    throw new AdminProblem(422, "schema-violation", "WAF rate limit is not usable", "Use at least 100 requests per five minutes per IP.");
+  }
+  const connectIngress = Boolean(second && draft.connectIngress);
+  const connectEgress = Boolean(second && draft.connectEgress);
   if (draft.enableBedrock && !environment.solutions.includes("eks")) {
     throw new AdminProblem(422, "schema-violation", "Bedrock needs EKS", "The gateway runs on the cluster. Add eks to the account before creating the Bedrock endpoints.");
   }
@@ -329,11 +352,22 @@ function validate(draft: NetworkDraft, environment: CustomerEnvironment, region:
     exposure,
     enableNat: draft.enableNat,
     workloadPort,
+    enableClickHouse: draft.enableClickHouse !== false,
+    enablePostgres: draft.enablePostgres !== false,
+    postgresPort,
     second,
     vpn,
     directConnect,
     hybridClientCidr,
     enableHybridDns: draft.enableHybridDns,
+    enableWaf,
+    wafRateLimit,
+    enableShieldAdvanced: enableWaf && draft.enableShieldAdvanced,
+    enableIpReputation: draft.enableIpReputation !== false,
+    enableCommonRules: draft.enableCommonRules !== false,
+    enableKnownBadInputs: draft.enableKnownBadInputs !== false,
+    connectIngress,
+    connectEgress,
     enableBedrock: draft.enableBedrock,
     bedrockFips: draft.bedrockFips,
     releaseBucket,
@@ -348,11 +382,13 @@ function validateSecond(second: SecondNetworkPlan, vpcCidr: string): SecondNetwo
   if (!NAME.test(second.name)) {
     throw new AdminProblem(422, "schema-violation", "Second network name is not usable", "Use a short lowercase name, such as internal.");
   }
-  const exposure = exposureOf(second.exposure);
-  if (second.enableNat && exposure !== "public-gateway") {
-    throw new AdminProblem(422, "schema-violation", "Second network NAT needs a public gateway", "NAT on the second network requires public-gateway.");
-  }
-  return { ...second, exposure, workloadPort: second.workloadPort || 443 };
+  return {
+    cidr: second.cidr,
+    name: second.name,
+    exposure: "private",
+    enableNat: false,
+    workloadPort: second.workloadPort || 443,
+  };
 }
 
 function validateVpn(vpn: VpnPlan): VpnPlan {
@@ -385,6 +421,10 @@ function exposureOf(value: string): Exposure {
 
 function parametersOf(install: NetworkInstall): { key: string; value: string }[] {
   const second = install.second;
+  const vpnOnInternal = Boolean(second && install.vpn);
+  const dxOnInternal = Boolean(second && install.directConnect);
+  const hybridOnInternal = Boolean(second && (install.vpn || install.directConnect));
+  const connected = Boolean(second && (install.connectIngress || install.connectEgress));
   return [
     ["ClientId", install.clientId],
     ["EnvironmentId", install.environmentName],
@@ -396,26 +436,48 @@ function parametersOf(install: NetworkInstall): { key: string; value: string }[]
     ["ExposureMode", install.exposure],
     ["NetworkName", install.networkName],
     ["WorkloadPort", String(install.workloadPort)],
+    ["EnableClickHousePorts", install.enableClickHouse ? "true" : "false"],
+    ["EnablePostgres", install.enablePostgres ? "true" : "false"],
+    ["PostgresPort", String(install.postgresPort || 5432)],
     ["EnableBedrock", install.enableBedrock ? "true" : "false"],
     ["BedrockFips", install.bedrockFips ? "true" : "false"],
-    ["CustomerGatewayIp", install.vpn?.customerGatewayIp || ""],
+    ["CustomerGatewayIp", vpnOnInternal ? "" : install.vpn?.customerGatewayIp || ""],
     ["CustomerGatewayBgpAsn", String(install.vpn?.customerGatewayBgpAsn || 65000)],
     ["VpnGatewayAsn", String(install.vpn?.vpnGatewayAsn || 64512)],
     ["VpnRouting", install.vpn?.routing || "bgp"],
-    ["VpnDestinationCidr", install.vpn?.destinationCidr || ""],
-    ["VpnDestinationCidrExtra", install.vpn?.destinationCidrExtra || ""],
-    ["DirectConnectGatewayId", install.directConnect?.gatewayId || ""],
-    ["DirectConnectAcceptRoleArn", install.directConnect?.acceptRoleArn || ""],
-    ["HybridClientCidr", install.hybridClientCidr],
-    ["EnableHybridDns", install.enableHybridDns ? "true" : "false"],
+    ["VpnDestinationCidr", vpnOnInternal ? "" : install.vpn?.destinationCidr || ""],
+    ["VpnDestinationCidrExtra", vpnOnInternal ? "" : install.vpn?.destinationCidrExtra || ""],
+    ["DirectConnectGatewayId", dxOnInternal ? "" : install.directConnect?.gatewayId || ""],
+    ["DirectConnectAcceptRoleArn", dxOnInternal ? "" : install.directConnect?.acceptRoleArn || ""],
+    ["HybridClientCidr", hybridOnInternal ? "" : install.hybridClientCidr],
+    ["EnableHybridDns", !hybridOnInternal && install.enableHybridDns ? "true" : "false"],
     ["EnableNat", install.enableNat ? "true" : "false"],
     ["SecondVpcCidr", second?.cidr || ""],
-    ["SecondExposureMode", second?.exposure || "private"],
+    ["SecondExposureMode", "private"],
     ["SecondNetworkName", second?.name || "internal"],
-    ["SecondWorkloadPort", String(second?.workloadPort || 443)],
-    ["SecondEnableNat", second?.enableNat ? "true" : "false"],
+    ["SecondWorkloadPort", String(second?.workloadPort || install.workloadPort || 443)],
+    ["SecondCustomerGatewayIp", vpnOnInternal ? install.vpn?.customerGatewayIp || "" : ""],
+    ["SecondCustomerGatewayBgpAsn", String(install.vpn?.customerGatewayBgpAsn || 65000)],
+    ["SecondVpnGatewayAsn", String(install.vpn?.vpnGatewayAsn || 64513)],
+    ["SecondVpnRouting", install.vpn?.routing || "bgp"],
+    ["SecondVpnDestinationCidr", vpnOnInternal ? install.vpn?.destinationCidr || "" : ""],
+    ["SecondVpnDestinationCidrExtra", vpnOnInternal ? install.vpn?.destinationCidrExtra || "" : ""],
+    ["SecondDirectConnectGatewayId", dxOnInternal ? install.directConnect?.gatewayId || "" : ""],
+    ["SecondDirectConnectAcceptRoleArn", dxOnInternal ? install.directConnect?.acceptRoleArn || "" : ""],
+    ["SecondHybridClientCidr", hybridOnInternal ? install.hybridClientCidr : ""],
+    ["SecondEnableHybridDns", hybridOnInternal && install.enableHybridDns ? "true" : "false"],
+    ["SecondEnableNat", "false"],
+    ["ConnectNetworks", connected ? "true" : "false"],
+    ["ConnectIngress", install.connectIngress ? "true" : "false"],
+    ["ConnectEgress", install.connectEgress ? "true" : "false"],
+    ["EnableWaf", install.enableWaf ? "true" : "false"],
+    ["WafRateLimit", String(install.wafRateLimit || 2000)],
+    ["EnableShieldAdvanced", install.enableShieldAdvanced ? "true" : "false"],
+    ["EnableIpReputation", install.enableIpReputation ? "true" : "false"],
+    ["EnableCommonRules", install.enableCommonRules ? "true" : "false"],
+    ["EnableKnownBadInputs", install.enableKnownBadInputs ? "true" : "false"],
     ["NetworkTemplateUrl", install.networkTemplateUrl || ""],
-    ["CryptoTemplateUrl", install.cryptoTemplateUrl || ""],
+    ["WafTemplateUrl", install.wafTemplateUrl || ""],
     ["DocumentStoreTemplateUrl", install.documentStoreTemplateUrl || ""],
     ["AccountBaselineTemplateUrl", install.accountBaselineTemplateUrl || ""],
   ].map(([key, value]) => ({ key, value }));

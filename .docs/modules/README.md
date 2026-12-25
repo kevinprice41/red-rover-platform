@@ -1,6 +1,6 @@
 # Platform modules
 
-Each module keeps its own design notes and runbooks. CloudFormation and scripts live in [`modules/`](../../modules/) at the repository root. Later platform work adds a new folder; it does not dump into an existing module unless it belongs there.
+Each module keeps its own design notes and runbooks. CloudFormation lives in [`modules/`](../../modules/) at the repository root. Operator scripts for steps 2–8 live in [`.docs/setup`](../setup/README.md). Step 9 scripts stay with tenant-platform. Later platform work adds a new folder; it does not dump into an existing module unless it belongs there.
 
 The consumer-facing map is [document-map.md](../document-map.md). The ordered install is [walkthrough](../operations/walkthrough.md). Capability pages that tie these contracts together are in [design](../design/README.md).
 
@@ -28,15 +28,15 @@ Read [deployment-foundation/design.md](deployment-foundation/design.md) for a ve
 
 | Module | Responsibility | Implementation |
 | --- | --- | --- |
-| [management-account](management-account/) | First AWS account and bootstrap admin | [scripts](../../modules/management-account/scripts/) |
-| [control-tower](control-tower/) | Org landing zone, Account Factory, Customers OU | [iac](../../modules/control-tower/iac/), [scripts](../../modules/control-tower/scripts/) |
-| [deployment-foundation](deployment-foundation/) | Portable release / dual-path install proof | [iac](../../modules/deployment-foundation/iac/), [scripts](../../modules/deployment-foundation/scripts/) |
-| [tenant-platform](tenant-platform/) | Account store, networks, DNS, certificates, identity, stores, EKS, Bedrock, Flux handoff | [iac](../../modules/tenant-platform/iac/), [scripts](../../modules/tenant-platform/scripts/) |
+| [management-account](management-account/) | First AWS account and bootstrap admin | [setup scripts](../setup/02-iam-administrator/) |
+| [control-tower](control-tower/) | Org landing zone, Account Factory, Customers OU | [iac](../../modules/control-tower/iac/), [setup scripts](../setup/README.md) |
+| [deployment-foundation](deployment-foundation/) | Portable release / dual-path install proof | [iac](../../modules/deployment-foundation/iac/), [setup scripts](../setup/07-foundation-proof/) |
+| [tenant-platform](tenant-platform/) | Account store, networks, DNS, certificates, identity, stores, EKS, Bedrock, Flux handoff | [iac](../../modules/tenant-platform/iac/), [Phase A scripts](../setup/08-install-tenant-platform/), [step 9 scripts](../../modules/tenant-platform/scripts/09-install-tenant-eks/) |
 | [disaster-recovery](disaster-recovery/) | Failover Region, recovery modes, organization control-plane limits | Contract only |
 
 ## Conventions
 
 - Global step numbers stay unique across modules.
 - Each module has design notes and runbooks in `.docs/modules/<module>/`.
-- Templates and scripts live in `modules/<module>/`.
+- Templates live in `modules/<module>/iac`. Operator scripts for steps 2–8 live in `.docs/setup`.
 - New work gets a new module folder and a row in this README.

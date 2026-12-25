@@ -21,6 +21,6 @@ This module is walkthrough step 7. It is the acceptance gate before VPC, EKS, or
 
 7. [07-foundation-proof](runbooks/07-foundation-proof.md)
 
-Scripts: [modules/deployment-foundation/scripts/07-foundation-proof](../../../modules/deployment-foundation/scripts/07-foundation-proof)
+Scripts: [.docs/setup/07-foundation-proof](../../setup/07-foundation-proof)
 
 Start from the [walkthrough](../../operations/walkthrough.md). Previous: [control-tower](../control-tower/). Next: [tenant-platform](../tenant-platform/).

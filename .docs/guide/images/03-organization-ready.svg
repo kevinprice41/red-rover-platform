@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 460" role="img" aria-labelledby="title desc">
+  <title id="title">Organization and security accounts ready</title>
+  <desc id="desc">Expected state after Organizations is enabled and the Security OU holds log archive and audit.</desc>
+  <rect width="1100" height="460" fill="#f4f6f8"/>
+  <text x="40" y="42" font-family="ui-sans-serif, system-ui, sans-serif" font-size="22" font-weight="650" fill="#1b2430">After step 3 · organization</text>
+  <text x="40" y="68" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#5b6775">The management account owns an organization. Control Tower is still not deployed.</text>
+  <rect x="40" y="96" width="1020" height="324" rx="12" fill="#ffffff" stroke="#c5ced6"/>
+  <rect x="64" y="120" width="972" height="64" rx="8" fill="#1f3b57"/>
+  <text x="84" y="148" font-family="ui-sans-serif, system-ui, sans-serif" font-size="15" font-weight="650" fill="#ffffff">Management account · organization root</text>
+  <text x="84" y="170" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#d5e4f2">All features enabled · organization ID and root ID recorded</text>
+  <rect x="64" y="208" width="972" height="184" rx="8" fill="#eef3f7" stroke="#b7c3ce"/>
+  <text x="84" y="240" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="650" fill="#1b2430">Security OU</text>
+  <rect x="84" y="260" width="440" height="108" rx="6" fill="#ffffff" stroke="#c5ced6"/>
+  <text x="104" y="292" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="650" fill="#1b2430">Log archive</text>
+  <text x="104" y="316" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#5b6775">Unique company mailbox</text>
+  <text x="104" y="340" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#5b6775">Account ID recorded</text>
+  <rect x="548" y="260" width="440" height="108" rx="6" fill="#ffffff" stroke="#c5ced6"/>
+  <text x="568" y="292" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="650" fill="#1b2430">Audit</text>
+  <text x="568" y="316" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#5b6775">Unique company mailbox</text>
+  <text x="568" y="340" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#5b6775">Account ID recorded</text>
+</svg>

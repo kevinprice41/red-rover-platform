@@ -40,7 +40,7 @@ Permission set: RedRoverAdministrator
 Only after the named administrator can sign in and run Organizations and Control Tower read APIs:
 
 1. Sign in as the Identity Center administrator.
-2. From [scripts/05-identity-center-administrator](../../../../modules/control-tower/scripts/05-identity-center-administrator) run:
+2. From [`.docs/setup/05-identity-center-administrator`](../../../../.docs/setup/05-identity-center-administrator) run:
 
 ```bash
 bash 01-delete-setup-admin.sh

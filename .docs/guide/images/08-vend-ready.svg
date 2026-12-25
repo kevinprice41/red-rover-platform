@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 460" role="img" aria-labelledby="title desc">
+  <title id="title">Customer environment ready</title>
+  <desc id="desc">Expected state after the first account is vended, tagged, assigned operators, and given the catalog role.</desc>
+  <rect width="1100" height="460" fill="#f4f6f8"/>
+  <text x="40" y="42" font-family="ui-sans-serif, system-ui, sans-serif" font-size="22" font-weight="650" fill="#1b2430">After vend · customer environment</text>
+  <text x="40" y="68" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#5b6775">One account in Customers. Network is listed. The catalog role is in the new account.</text>
+  <rect x="40" y="96" width="1020" height="324" rx="12" fill="#ffffff" stroke="#c5ced6"/>
+  <g font-family="ui-sans-serif, system-ui, sans-serif">
+    <rect x="64" y="120" width="972" height="48" rx="6" fill="#24543a"/>
+    <text x="84" y="150" font-size="14" font-weight="650" fill="#ffffff">Customers OU registered · Account Factory resolved</text>
+    <rect x="64" y="180" width="972" height="48" rx="6" fill="#24543a"/>
+    <text x="84" y="210" font-size="14" font-weight="650" fill="#ffffff">Account acme-primary available · parent is Customers</text>
+    <rect x="64" y="240" width="972" height="48" rx="6" fill="#24543a"/>
+    <text x="84" y="270" font-size="14" font-weight="650" fill="#ffffff">Tags red-rover:clientId, environmentId, solutions=network,eks</text>
+    <rect x="64" y="300" width="972" height="48" rx="6" fill="#24543a"/>
+    <text x="84" y="330" font-size="14" font-weight="650" fill="#ffffff">RedRoverAdministrator assigned on this account only</text>
+    <rect x="64" y="360" width="972" height="48" rx="6" fill="#1f3b57"/>
+    <text x="84" y="390" font-size="14" font-weight="650" fill="#ffffff">RedRoverTenantPlatformExecution deployed · ready for network</text>
+  </g>
+</svg>

@@ -23,3 +23,8 @@
 | **Release** | Versioned CloudFormation templates published to S3. Nested stacks read `https` URLs. |
 | **Solution** | A named install the deployment record may list: `network`, `storage`, `edge`, `identity`, `eks`, `bedrock`. |
 | **Tenant platform** | The CloudFormation roots that fill a customer environment after the account exists. |
+| **Factory release** | Opinionated hub knowledge shipped to every client at one version, for example `2026.12`. |
+| **Platform revision** | The installed-solution slice of the hub for one environment, for example `env-184`. |
+| **Generation** | An immutable set of hub object versions published for one product. The projector moves `current.json`. |
+| **Pin set** | The versions an evaluation or a run records together: environment, namespace, generation, registry digest, capability versions, model alias, and image digests. |
+| **Evaluation execution** | One scored kickoff of an evaluation definition against one pin set, driven through harness runs. |

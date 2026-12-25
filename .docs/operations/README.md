@@ -18,6 +18,7 @@ Install the platform with the numbered runbooks, or with the administration cons
 
 | Path | Use |
 | --- | --- |
+| [Operator guide](../guide/README.md) | Page-by-page path from an empty account through the first network |
 | [Walkthrough](walkthrough.md) | First organization, first environment, and any step the console does not cover yet |
 | [Administration console](../admin/README.md) | Vend a customer environment, prove the foundation release, install Phase A network |
 
@@ -35,4 +36,4 @@ The console starts in rehearsal. Switch to live only when you intend to change A
 
 ## Implementation locations
 
-Templates: [`modules/`](../../modules/). Scripts: [`modules/<module>/scripts/`](../../modules/). Console: [`admin/app/`](../../admin/app/).
+Templates: [`modules/`](../../modules/). Operator scripts for steps 2–8: [`.docs/setup`](../setup/README.md). Step 9 scripts: [`modules/tenant-platform/scripts/09-install-tenant-eks`](../../modules/tenant-platform/scripts/09-install-tenant-eks). Console: [`admin/app/`](../../admin/app/).

@@ -27,6 +27,6 @@ The landing zone is created in the home Region. The platform failover Region is 
 5. [05-identity-center-administrator](runbooks/05-identity-center-administrator.md)
 6. [06-customer-environment](runbooks/06-customer-environment.md)
 
-Scripts live under [modules/control-tower/scripts](../../../modules/control-tower/scripts) with matching step numbers. Later environments reuse [workload-account.yaml](../../../modules/control-tower/iac/workload-account.yaml) into the same Customers OU.
+Scripts live under [`.docs/setup`](../../setup/README.md) with matching step numbers. Later environments reuse [workload-account.yaml](../../../modules/control-tower/iac/workload-account.yaml) into the same Customers OU.
 
 Start from the [walkthrough](../../operations/walkthrough.md). Previous: [management-account](../management-account/). Next: [deployment-foundation](../deployment-foundation/), then [tenant-platform](../tenant-platform/).

@@ -196,7 +196,7 @@ export class RehearsalAws implements AwsOps {
   }
 
   async publishTenantTemplates(input: { bucket: string; prefix: string; region: string }, note: Note) {
-    const files = ["network.yaml", "crypto.yaml", "document-store.yaml", "account-baseline.yaml", "tenant-root.yaml"];
+    const files = ["network.yaml", "crypto.yaml", "document-store.yaml", "account-baseline.yaml", "tenant-root.yaml", "edge-waf.yaml"];
     for (const file of files) {
       const found = tenantTemplatePath(file);
       if (!fs.existsSync(found)) throw new Error(`Template not found: ${found}`);
@@ -209,6 +209,7 @@ export class RehearsalAws implements AwsOps {
       documentStoreTemplateUrl: `${base}/document-store.yaml`,
       accountBaselineTemplateUrl: `${base}/account-baseline.yaml`,
       tenantRootTemplateUrl: `${base}/tenant-root.yaml`,
+      wafTemplateUrl: `${base}/edge-waf.yaml`,
     };
   }
 
@@ -218,17 +219,21 @@ export class RehearsalAws implements AwsOps {
   ) {
     const name = `install-tenant-platform-${Date.now()}`;
     const cidr = input.parameters.find((item) => item.key === "VpcCidr")?.value || "";
+    const second = input.parameters.find((item) => item.key === "SecondVpcCidr")?.value || "";
+    const waf = input.parameters.find((item) => item.key === "EnableWaf")?.value === "true";
     note(`cloudformation:CreateChangeSet ${name} ${input.changeSetType} red-rover-tenant-platform ${cidr}`);
     note("cloudformation:DescribeChangeSet CREATE_COMPLETE");
+    const changes = [
+      { action: "Add", logicalId: "Network", resourceType: "AWS::CloudFormation::Stack" },
+      { action: "Add", logicalId: "DocumentStore", resourceType: "AWS::CloudFormation::Stack" },
+      { action: "Add", logicalId: "AccountBaseline", resourceType: "AWS::CloudFormation::Stack" },
+    ];
+    if (second) changes.splice(1, 0, { action: "Add", logicalId: "AdditionalNetwork", resourceType: "AWS::CloudFormation::Stack" });
+    if (waf) changes.splice(second ? 2 : 1, 0, { action: "Add", logicalId: "EdgeWaf", resourceType: "AWS::CloudFormation::Stack" });
     return {
       name,
       status: "CREATE_COMPLETE",
-      changes: [
-        { action: "Add", logicalId: "Network", resourceType: "AWS::CloudFormation::Stack" },
-        { action: "Add", logicalId: "Crypto", resourceType: "AWS::CloudFormation::Stack" },
-        { action: "Add", logicalId: "DocumentStore", resourceType: "AWS::CloudFormation::Stack" },
-        { action: "Add", logicalId: "AccountBaseline", resourceType: "AWS::CloudFormation::Stack" },
-      ],
+      changes,
     };
   }
 

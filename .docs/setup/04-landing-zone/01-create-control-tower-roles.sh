@@ -28,10 +28,12 @@ aws iam attach-role-policy \
   --policy-arn arn:aws:iam::aws:policy/service-role/AWSControlTowerServiceRolePolicy
 
 create_role_if_missing AWSControlTowerCloudTrailRole trust-cloudtrail.json
-aws iam put-role-policy \
+aws iam attach-role-policy \
   --role-name AWSControlTowerCloudTrailRole \
-  --policy-name AWSControlTowerCloudTrailRolePolicy \
-  --policy-document "file://${here}/cloudtrail-inline-policy.json"
+  --policy-arn arn:aws:iam::aws:policy/service-role/AWSControlTowerCloudTrailRolePolicy
+aws iam delete-role-policy \
+  --role-name AWSControlTowerCloudTrailRole \
+  --policy-name AWSControlTowerCloudTrailRolePolicy >/dev/null 2>&1 || true
 
 create_role_if_missing AWSControlTowerStackSetRole trust-cloudformation.json
 aws iam put-role-policy \

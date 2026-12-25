@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 460" role="img" aria-labelledby="title desc">
+  <title id="title">Phase A network ready</title>
+  <desc id="desc">Expected state after the tenant platform root stack creates the VPC, stores, and baseline.</desc>
+  <rect width="1100" height="460" fill="#f4f6f8"/>
+  <text x="40" y="42" font-family="ui-sans-serif, system-ui, sans-serif" font-size="22" font-weight="650" fill="#1b2430">After network · Phase A</text>
+  <text x="40" y="68" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#5b6775">This guide stops here. DNS, certificates, WAF, and EKS are the next slice.</text>
+  <rect x="40" y="96" width="1020" height="324" rx="12" fill="#ffffff" stroke="#c5ced6"/>
+  <rect x="64" y="120" width="972" height="64" rx="8" fill="#1f3b57"/>
+  <text x="84" y="148" font-family="ui-sans-serif, system-ui, sans-serif" font-size="15" font-weight="650" fill="#ffffff">Stack red-rover-tenant-platform</text>
+  <text x="84" y="170" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#d5e4f2">Role RedRoverTenantPlatformExecution · VPC id recorded</text>
+  <g font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" fill="#1b2430">
+    <text x="84" y="220">VPC with two Availability Zones and four tiers</text>
+    <text x="84" y="248">Secrets Manager and SSM interface endpoints available</text>
+    <text x="84" y="276">Environment store and design-assets store created</text>
+    <text x="84" y="304">Account baseline bound to the VPC</text>
+    <text x="84" y="332">Change set reviewed before execute</text>
+    <text x="84" y="372">Not in this slice: DNS, ACM, WAF, EKS, Bedrock gateway</text>
+  </g>
+</svg>

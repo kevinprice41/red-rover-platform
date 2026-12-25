@@ -18,7 +18,7 @@ Finish [Set up the AWS account](01-aws-account.md). You need:
 - A company password manager entry ready for this user's password and MFA secret.
 - An authenticator app on a company-controlled phone.
 
-The commands for this guide are in [scripts/02-iam-administrator](../../../../modules/management-account/scripts/02-iam-administrator). Open a script from that directory and copy it, or upload the directory to CloudShell and run the file. Each later setup guide keeps its commands in `scripts/` under the same name as its design file.
+The commands for this guide are in [`.docs/setup/02-iam-administrator`](../../../../.docs/setup/02-iam-administrator). Open a script from that directory and copy it, or upload the directory to CloudShell and run the file. Later setup guides keep their commands in [`.docs/setup`](../../../../.docs/setup/README.md).
 
 Sign in to the console as the **root user**, select the home Region, and open AWS CloudShell. Upload the script directory, then run:
 
@@ -32,7 +32,7 @@ If `setup-admin` already exists from an earlier pass, skip user and password cre
 
 ## 1. Create the user
 
-Run [01-create-user.sh](../../../../modules/management-account/scripts/02-iam-administrator/01-create-user.sh) in the root CloudShell session. Copy the printed password into the company vault before doing anything else. Close the session later so the secret leaves the shell history.
+Run [01-create-user.sh](../../../../.docs/setup/02-iam-administrator/01-create-user.sh) in the root CloudShell session. Copy the printed password into the company vault before doing anything else. Close the session later so the secret leaves the shell history.
 
 ```bash
 bash 01-create-user.sh
@@ -40,7 +40,7 @@ bash 01-create-user.sh
 
 The user must change this password at the first console sign-in. No access key is created.
 
-If `setup-admin` already exists and the script stopped before the `Initial password` line, run [01-set-password.sh](../../../../modules/management-account/scripts/02-iam-administrator/01-set-password.sh) instead of creating the user again.
+If `setup-admin` already exists and the script stopped before the `Initial password` line, run [01-set-password.sh](../../../../.docs/setup/02-iam-administrator/01-set-password.sh) instead of creating the user again.
 
 ```bash
 bash 01-set-password.sh
@@ -48,7 +48,7 @@ bash 01-set-password.sh
 
 ## 2. Require MFA
 
-Run [02-require-mfa.sh](../../../../modules/management-account/scripts/02-iam-administrator/02-require-mfa.sh) from the uploaded directory. It reads [setup-admin-require-mfa.json](../../../../modules/management-account/scripts/02-iam-administrator/setup-admin-require-mfa.json) beside it. Until a sign-in includes MFA, the user can change the password and manage only that MFA device.
+Run [02-require-mfa.sh](../../../../.docs/setup/02-iam-administrator/02-require-mfa.sh) from the uploaded directory. It reads [setup-admin-require-mfa.json](../../../../.docs/setup/02-iam-administrator/setup-admin-require-mfa.json) beside it. Until a sign-in includes MFA, the user can change the password and manage only that MFA device.
 
 ```bash
 bash 02-require-mfa.sh
@@ -58,29 +58,29 @@ The expected policy ARN is `arn:aws:iam::<account-id>:policy/SetupAdminRequireMf
 
 ## 3. Enroll the authenticator
 
-Still in the root CloudShell session, run [03-create-mfa-device.sh](../../../../modules/management-account/scripts/02-iam-administrator/03-create-mfa-device.sh). It creates the virtual device, opens a QR code, and prints the seed for the company vault.
+Still in the root CloudShell session, run [03-create-mfa-device.sh](../../../../.docs/setup/02-iam-administrator/03-create-mfa-device.sh). It creates the virtual device, opens a QR code, and prints the seed for the company vault.
 
 ```bash
 bash 03-create-mfa-device.sh
 ```
 
-Scan the QR code with the authenticator. Copy the printed seed into the company vault, then delete the QR image. If the device already exists, copy the seed and run [03-show-qr.sh](../../../../modules/management-account/scripts/02-iam-administrator/03-show-qr.sh) instead:
+Scan the QR code with the authenticator. Copy the printed seed into the company vault, then delete the QR image. If the device already exists, copy the seed and run [03-show-qr.sh](../../../../.docs/setup/02-iam-administrator/03-show-qr.sh) instead:
 
 ```bash
 pbpaste | bash 03-show-qr.sh
 ```
 
-Wait for a fresh six-digit code, then run [04-enable-mfa-device.sh](../../../../modules/management-account/scripts/02-iam-administrator/04-enable-mfa-device.sh). It prompts for that code and for the next one, then enables the device.
+Wait for a fresh six-digit code, then run [04-enable-mfa-device.sh](../../../../.docs/setup/02-iam-administrator/04-enable-mfa-device.sh). It prompts for that code and for the next one, then enables the device.
 
 ```bash
 bash 04-enable-mfa-device.sh
 ```
 
-If the codes are rejected, generate two new codes and run `04-enable-mfa-device.sh` again. If the device itself is wrong, run [05-delete-mfa-device.sh](../../../../modules/management-account/scripts/02-iam-administrator/05-delete-mfa-device.sh), then repeat this section from `03-create-mfa-device.sh`.
+If the codes are rejected, generate two new codes and run `04-enable-mfa-device.sh` again. If the device itself is wrong, run [05-delete-mfa-device.sh](../../../../.docs/setup/02-iam-administrator/05-delete-mfa-device.sh), then repeat this section from `03-create-mfa-device.sh`.
 
 ## 4. Set the sign-in alias
 
-Run [06-create-account-alias.sh](../../../../modules/management-account/scripts/02-iam-administrator/06-create-account-alias.sh).
+Run [06-create-account-alias.sh](../../../../.docs/setup/02-iam-administrator/06-create-account-alias.sh).
 
 ```bash
 bash 06-create-account-alias.sh
@@ -96,7 +96,7 @@ Use the account ID in that URL when the alias differs: `https://<account-id>.sig
 
 ## 5. Leave the root session
 
-Run [07-verify-administrator.sh](../../../../modules/management-account/scripts/02-iam-administrator/07-verify-administrator.sh), then close the root CloudShell session with **Actions**, **Delete session**, so the password and seed are not kept in the shell.
+Run [07-verify-administrator.sh](../../../../.docs/setup/02-iam-administrator/07-verify-administrator.sh), then close the root CloudShell session with **Actions**, **Delete session**, so the password and seed are not kept in the shell.
 
 ```bash
 bash 07-verify-administrator.sh
@@ -113,7 +113,7 @@ Sign out of the root user.
 3. Set a new password when prompted and store it in the vault. Discard the initial password.
 4. Enter the current authenticator code.
 5. In the local terminal, run `aws login`. The browser must be signed in as `setup-admin` when you approve it. The command stores that console session as the default CLI profile.
-6. Run [08-check-administrator-session.sh](../../../../modules/management-account/scripts/02-iam-administrator/08-check-administrator-session.sh):
+6. Run [08-check-administrator-session.sh](../../../../.docs/setup/02-iam-administrator/08-check-administrator-session.sh):
 
 ```bash
 aws login

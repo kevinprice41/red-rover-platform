@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 420" role="img" aria-labelledby="title desc">
+  <title id="title">Temporary administrator ready</title>
+  <desc id="desc">Expected state after setup-admin is created, MFA is enrolled, and the account alias is set.</desc>
+  <rect width="1100" height="420" fill="#f4f6f8"/>
+  <text x="40" y="42" font-family="ui-sans-serif, system-ui, sans-serif" font-size="22" font-weight="650" fill="#1b2430">After step 2 · temporary administrator</text>
+  <text x="40" y="68" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#5b6775">Root has stopped. setup-admin with MFA is the session for the landing zone.</text>
+  <rect x="40" y="96" width="1020" height="284" rx="12" fill="#ffffff" stroke="#c5ced6"/>
+  <rect x="64" y="120" width="470" height="236" rx="8" fill="#1f3b57"/>
+  <text x="84" y="156" font-family="ui-sans-serif, system-ui, sans-serif" font-size="16" font-weight="650" fill="#ffffff">setup-admin</text>
+  <text x="84" y="184" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#d5e4f2">AdministratorAccess</text>
+  <text x="84" y="208" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#d5e4f2">SetupAdminRequireMfa</text>
+  <text x="84" y="232" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#d5e4f2">Virtual MFA enrolled</text>
+  <text x="84" y="256" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#d5e4f2">No access keys</text>
+  <text x="84" y="292" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#d5e4f2">Sign-in URL uses the account alias</text>
+  <text x="84" y="316" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#d5e4f2">https://red-rover-management.signin.aws.amazon.com/console</text>
+  <g font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" fill="#1b2430">
+    <text x="568" y="168">Root session closed</text>
+    <text x="568" y="200">Password and MFA seed in the vault</text>
+    <text x="568" y="232">aws login yields setup-admin</text>
+    <text x="568" y="264">Organizations still off</text>
+    <text x="568" y="296">This user is temporary</text>
+  </g>
+</svg>

@@ -1,6 +1,6 @@
 # Admin console architecture
 
-Bounded context: `provisioning`. It records customer environments, foundation-proof installs, and Phase A network installs. It does not install EKS, DNS, certificates, or WAF, and it does not decide product facts for storefront or intake.
+Bounded context: `provisioning`. It records customer environments, foundation-proof installs, and Phase A network installs. It does not install EKS, DNS, certificates, or WAF, and it does not decide product facts.
 
 The console sits on the platform described in [architecture](../architecture.md). Operator steps are [admin/README.md](README.md).
 
@@ -118,9 +118,9 @@ Phase A is one root stack, `red-rover-tenant-platform`. The stepper is about the
 
 | Command | Runbook step | AWS |
 | --- | --- | --- |
-| `saveNetworkPlan` | Collect CIDR, zones, exposure, NAT, second network, hybrid, Bedrock, release location | No API |
+| `saveNetworkPlan` | Collect external gateway, ports, NAT, VPN, WAF, internal network, connectivity, Bedrock, release location | No API |
 | `prepareNetwork` | Resolve the S3 prefix list and the flow-log bucket | Assume `AWSControlTowerExecution`. `DescribeManagedPrefixLists`. Create the flow-log bucket when none exists |
-| `publishNetworkTemplates` | Publish nested templates | `s3:PutObject` of the five Phase A files |
+| `publishNetworkTemplates` | Publish nested templates | `s3:PutObject` of the Phase A files, including `edge-waf.yaml` |
 | `confirmNetworkRead` | Grant read on the release prefix | No API. The operator confirms. The console does not change the bucket policy |
 | `openNetworkChangeSet` | Install, before execute | `CreateChangeSet` on `red-rover-tenant-platform` with nested stacks and `RoleARN` `RedRoverTenantPlatformExecution` |
 | `executeNetworkChangeSet` | After the administrator reviews the change set | `ExecuteChangeSet`, then EBS encryption by default and IMDSv2, then read `VpcId` and `SecondVpcId` |

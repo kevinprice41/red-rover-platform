@@ -88,7 +88,7 @@ Store one JSON document per tenant environment (example):
     "provider": "github-actions",
     "runner": "github-hosted",
     "githubOwner": "acme",
-    "productRepositories": ["acme/storefront"],
+    "productRepositories": ["acme/product"],
     "platformRepository": "kevinprice41/red-rover-gitops",
     "githubEnvironment": "acme-primary"
   },

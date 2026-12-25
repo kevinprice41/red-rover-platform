@@ -1,6 +1,6 @@
 # Walkthrough
 
-Complete each runbook before opening the next. Scripts live under `modules/<module>/scripts/<runbook-name>/`. Run commands from the repository root.
+Follow the [operator guide](../guide/README.md) for the page-by-page path through the first network. Complete each runbook before opening the next. Operator scripts for steps 2–8 live under [`.docs/setup`](../setup/README.md). Step 9 scripts stay in `modules/tenant-platform/scripts/09-install-tenant-eks/`. Run commands from the repository root.
 
 ![Install sequence](../visuals/install-sequence.svg)
 
