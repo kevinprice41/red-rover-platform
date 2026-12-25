@@ -202,6 +202,34 @@ Resources:
                 Rules:
                   - Name: prefix
                     Value: documentation/products/
+          - Event: s3:ObjectCreated:*
+            Queue: !GetAtt KnowledgeChangeQueue.Arn
+            Filter:
+              S3Key:
+                Rules:
+                  - Name: prefix
+                    Value: documentation/clients/
+          - Event: s3:ObjectCreated:*
+            Queue: !GetAtt KnowledgeChangeQueue.Arn
+            Filter:
+              S3Key:
+                Rules:
+                  - Name: prefix
+                    Value: documentation/industries/
+          - Event: s3:ObjectRemoved:*
+            Queue: !GetAtt KnowledgeChangeQueue.Arn
+            Filter:
+              S3Key:
+                Rules:
+                  - Name: prefix
+                    Value: documentation/clients/
+          - Event: s3:ObjectRemoved:*
+            Queue: !GetAtt KnowledgeChangeQueue.Arn
+            Filter:
+              S3Key:
+                Rules:
+                  - Name: prefix
+                    Value: documentation/industries/
     DependsOn: KnowledgeChangeQueuePolicy
 
   ProductDocumentsBucket:
