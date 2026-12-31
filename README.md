@@ -1,6 +1,6 @@
 # Red Rover platform
 
-Official repository for the Red Rover AWS platform: organization setup, account vending, tenant networks, EKS, and the operator console that runs those installs.
+Official repository for the Red Rover AWS platform: organization setup, account vending, tenant networks, and EKS.
 
 Start with the documentation hub: [.docs/README.md](.docs/README.md). The architecture drawings are in [.docs/visuals/](.docs/visuals/README.md).
 
@@ -10,11 +10,11 @@ Start with the documentation hub: [.docs/README.md](.docs/README.md). The archit
 
 | Path | Contents |
 | --- | --- |
-| [`.docs/`](.docs/) | Architecture, design, runbooks, operator guide, and setup scripts |
-| [`modules/`](modules/) | CloudFormation templates, plus step 9 install scripts |
-| [`admin/app/`](admin/app/) | Administration console |
+| [`.docs/implementation/`](.docs/implementation/) | Current state of the platform |
+| [`.docs/setup/`](.docs/setup/) | Operator guide, module runbooks, and install scripts |
+| [`modules/`](modules/) | CloudFormation templates |
 
-Cluster GitOps charts, Flux repositories, and product workloads belong in [red-rover-gitops](https://github.com/kevinprice41/red-rover-gitops). This repository stops at the Flux handoff: a private EKS cluster, ECR, identity hooks, and the outputs a runner needs to install Flux.
+Cluster GitOps charts, Flux repositories, and product workloads belong in [red-rover-gitops](https://github.com/kevinprice41/red-rover-gitops). This repository stops at the Flux handoff.
 
 ## Install order
 
@@ -25,4 +25,4 @@ Cluster GitOps charts, Flux repositories, and product workloads belong in [red-r
 5. Account store, network, and document stores
 6. Edge, EKS, and Bedrock when the deployment record lists them
 
-Start the first organization and network with the [operator guide](.docs/guide/README.md). The ordered walkthrough, including edge and EKS, is [.docs/operations/walkthrough.md](.docs/operations/walkthrough.md).
+Start with the [operator guide](.docs/setup/guide/README.md). The numbered runbooks are in [.docs/setup/modules/](.docs/setup/modules/README.md).

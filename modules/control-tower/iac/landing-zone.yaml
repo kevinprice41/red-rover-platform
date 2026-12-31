@@ -2,7 +2,7 @@ AWSTemplateFormatVersion: '2010-09-09'
 Description: >-
   Red Rover Engineering Control Tower landing zone (version 4.0).
   governedRegions starts as the home Region. Add the platform failover Region
-  after it is recorded; see disaster-recovery/design.md.
+  after it is recorded; see .docs/implementation/architecture.md.
   Organization backup stays off. Each environment keeps its own vault.
 Parameters:
   AuditAccountId:

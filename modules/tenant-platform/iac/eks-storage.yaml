@@ -56,7 +56,7 @@ Resources:
     DeletionPolicy: Retain
     UpdateReplacePolicy: Retain
     Properties:
-      # S3 names are global. A failover Region cannot reuse this name; see disaster-recovery/design.md.
+      # S3 names are global. A failover Region cannot reuse this name; see .docs/implementation/architecture.md.
       BucketName: !Sub 'red-rover-${ClientId}-${EnvironmentId}-eks-mount-${AWS::AccountId}'
       BucketEncryption:
         ServerSideEncryptionConfiguration:

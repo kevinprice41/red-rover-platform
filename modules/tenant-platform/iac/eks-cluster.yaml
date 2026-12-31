@@ -9,7 +9,7 @@ Parameters:
     AllowedPattern: '^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$'
   KubernetesVersion:
     Type: String
-    Default: '1.31'
+    Default: '1.37'
   VpcId:
     Type: AWS::EC2::VPC::Id
   WorkloadSubnetIds:

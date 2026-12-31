@@ -4,3 +4,4 @@
 * review and change namespace design and security - i.e. foundation
 * Finalize Techincal Stack
 * Consider variations of the product to leverage pieces and support external systems.
+* RBAC across the platform

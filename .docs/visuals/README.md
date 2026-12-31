@@ -1,6 +1,6 @@
 # Visuals
 
-These drawings are the shared pictures for the platform documentation. Capability pages and module contracts link here so the same layout is not redrawn in five places.
+These drawings are the shared pictures for the platform documentation. Implementation pages and setup runbooks link here.
 
 | Drawing | Shows |
 | --- | --- |
@@ -15,12 +15,11 @@ These drawings are the shared pictures for the platform documentation. Capabilit
 | [storage-secrets.svg](storage-secrets.svg) | Configuration store, object stores, and who can reach each |
 | [edge-request.svg](edge-request.svg) | DNS, WAF, ALB, pods, and application sign-in |
 | [identity-planes.svg](identity-planes.svg) | Operators, workloads, application users |
-| [eks-cluster.svg](eks-cluster.svg) | Private API, node groups, add-ons, ECR, GitHub OIDC |
+| [eks-cluster.svg](eks-cluster.svg) | Private API, node groups, add-ons, ECR |
 | [bedrock-path.svg](bedrock-path.svg) | Gateway role, endpoints, profiles, guardrail |
 | [security-baseline.svg](security-baseline.svg) | Organization controls and the account baseline |
 | [recovery-modes.svg](recovery-modes.svg) | `az`, `backup-restore`, `warm-standby` |
 | [gitops-handoff.svg](gitops-handoff.svg) | Where CloudFormation stops and Flux starts |
-| [release-and-console.svg](release-and-console.svg) | Template publish, change set, admin console |
-| [admin-deploy.svg](admin-deploy.svg) | How the deployed console installs without running the bash scripts |
+| [release-and-console.svg](release-and-console.svg) | Template publish and change set |
 
-Open a drawing from the page that uses it. The [architecture](../architecture.md) page is the place to read them in order.
+Open a drawing from the page that uses it. The [implementation architecture](../implementation/architecture.md) page is the place to read them in order.

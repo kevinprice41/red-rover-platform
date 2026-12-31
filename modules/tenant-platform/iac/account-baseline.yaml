@@ -289,7 +289,7 @@ Resources:
         red-rover:environmentId: !Ref EnvironmentId
 
   # Daily vault in this Region (recovery mode az). Cross-Region copy is specified
-  # in disaster-recovery/design.md and is not a rule in this template yet.
+  # in .docs/implementation/architecture.md and is not a rule in this template yet.
   BackupPlan:
     Type: AWS::Backup::BackupPlan
     Properties:
