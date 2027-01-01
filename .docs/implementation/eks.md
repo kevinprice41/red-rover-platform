@@ -34,10 +34,10 @@ Workloads use EKS Pod Identity.
 | --- | --- |
 | Node role | The EC2 instance |
 | Add-on roles | Named service accounts for EBS CSI, Mountpoint, load balancer controller, Velero |
-| Knowledge roles | `projector`, `semantic-runtime`, `semantic-gateway` in `knowledge` |
-| Solution role | Each named service account in `solutions` |
+| Knowledge roles | `projector`, `semantic-runtime`, `semantic-gateway` in `foundations` |
+| Solution role | Each named service account in `foundations` |
 
-`eks-root` accepts up to four solution service account names.
+`eks-root` accepts up to four solution service account names. `SolutionNamespace` accepts only `foundations`. Client application namespaces receive no Pod Identity.
 
 ## Current limits
 

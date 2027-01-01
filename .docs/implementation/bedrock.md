@@ -25,4 +25,4 @@ One guardrail is created and one version is published. Invocation logging keeps 
 
 ## Gateway identity
 
-Pod Identity role `RedRoverBedrockGateway-<clientId>-<environmentId>` for service account `model-gateway` in namespace `inference`.
+Pod Identity role `RedRoverBedrockGateway-<clientId>-<environmentId>` for service account `model-gateway` in namespace `foundations`.

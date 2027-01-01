@@ -83,7 +83,9 @@ Parameters:
     Type: String
   SolutionNamespace:
     Type: String
-    Default: solutions
+    Default: foundations
+    AllowedValues:
+      - foundations
   SolutionServiceAccount1:
     Type: String
     Default: ''

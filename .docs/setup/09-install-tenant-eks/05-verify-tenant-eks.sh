@@ -83,6 +83,26 @@ if contains eks; then
   fi
   printf 'LBC Pod Identity association: %s\n' "$assoc"
 
+  for sa in projector semantic-runtime semantic-gateway; do
+    knowledge_assoc="$(aws eks list-pod-identity-associations --cluster-name "$cluster" --region "$AWS_REGION" \
+      --query "associations[?serviceAccount=='${sa}' && namespace=='foundations'].associationId" \
+      --output text)"
+    if [[ -z "$knowledge_assoc" || "$knowledge_assoc" == "None" ]]; then
+      printf 'FAIL: missing Pod Identity association for foundations/%s\n' "$sa" >&2
+      exit 1
+    fi
+    printf 'Knowledge Pod Identity association foundations/%s: %s\n' "$sa" "$knowledge_assoc"
+  done
+
+  client_assoc="$(aws eks list-pod-identity-associations --cluster-name "$cluster" --region "$AWS_REGION" \
+    --namespace "$CLIENT_ID" \
+    --query 'associations[].associationId' --output text)"
+  if [[ -n "$client_assoc" && "$client_assoc" != "None" ]]; then
+    printf 'FAIL: client namespace %s has a Pod Identity association\n' "$CLIENT_ID" >&2
+    exit 1
+  fi
+  printf 'Client namespace %s has no Pod Identity association.\n' "$CLIENT_ID"
+
   solution_ns="$(out "$EKS_STACK" SolutionNamespace)"
   for index in 1 2 3 4; do
     sa="$(out "$EKS_STACK" "SolutionServiceAccount${index}")"
@@ -225,10 +245,10 @@ if contains bedrock; then
 
   cluster="$(out "$EKS_STACK" ClusterName)"
   assoc="$(aws eks list-pod-identity-associations --cluster-name "$cluster" --region "$AWS_REGION" \
-    --query "associations[?serviceAccount=='model-gateway' && namespace=='inference'].associationId" \
+    --query "associations[?serviceAccount=='model-gateway' && namespace=='foundations'].associationId" \
     --output text)"
   if [[ -z "$assoc" || "$assoc" == "None" ]]; then
-    printf 'FAIL: missing Pod Identity association for inference/model-gateway\n' >&2
+    printf 'FAIL: missing Pod Identity association for foundations/model-gateway\n' >&2
     exit 1
   fi
   printf 'Gateway Pod Identity association: %s\n' "$assoc"
