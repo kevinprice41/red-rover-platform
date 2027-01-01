@@ -1,7 +1,7 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Description: >
   Pod Identity for the knowledge projector, semantic runtime, and semantic
-  gateway. Namespace knowledge. No access keys.
+  gateway. Namespace foundations. No access keys.
 Parameters:
   ClientId:
     Type: String
@@ -41,7 +41,7 @@ Resources:
               - sts:TagSession
             Condition:
               StringEquals:
-                aws:RequestTag/kubernetes-namespace: knowledge
+                aws:RequestTag/kubernetes-namespace: foundations
                 aws:RequestTag/kubernetes-service-account: projector
                 aws:RequestTag/eks-cluster-name: !Ref ClusterName
       Policies:
@@ -135,7 +135,7 @@ Resources:
               - sts:TagSession
             Condition:
               StringEquals:
-                aws:RequestTag/kubernetes-namespace: knowledge
+                aws:RequestTag/kubernetes-namespace: foundations
                 aws:RequestTag/kubernetes-service-account: semantic-runtime
                 aws:RequestTag/eks-cluster-name: !Ref ClusterName
       Policies:
@@ -206,7 +206,7 @@ Resources:
               - sts:TagSession
             Condition:
               StringEquals:
-                aws:RequestTag/kubernetes-namespace: knowledge
+                aws:RequestTag/kubernetes-namespace: foundations
                 aws:RequestTag/kubernetes-service-account: semantic-gateway
                 aws:RequestTag/eks-cluster-name: !Ref ClusterName
       Policies:
@@ -265,21 +265,21 @@ Resources:
     Type: AWS::EKS::PodIdentityAssociation
     Properties:
       ClusterName: !Ref ClusterName
-      Namespace: knowledge
+      Namespace: foundations
       ServiceAccount: projector
       RoleArn: !GetAtt ProjectorRole.Arn
   RuntimeAssociation:
     Type: AWS::EKS::PodIdentityAssociation
     Properties:
       ClusterName: !Ref ClusterName
-      Namespace: knowledge
+      Namespace: foundations
       ServiceAccount: semantic-runtime
       RoleArn: !GetAtt RuntimeRole.Arn
   GatewayAssociation:
     Type: AWS::EKS::PodIdentityAssociation
     Properties:
       ClusterName: !Ref ClusterName
-      Namespace: knowledge
+      Namespace: foundations
       ServiceAccount: semantic-gateway
       RoleArn: !GetAtt GatewayRole.Arn
 

@@ -52,7 +52,7 @@ export UPSTREAM_PROVIDERS=entra
 export COGNITO_DOMAIN_PREFIX="rr-${CLIENT_ID}-${ENVIRONMENT_ID}"
 export IDENTITY_SIGN_UP=admin
 export KUBERNETES_VERSION=1.37
-export SOLUTION_NAMESPACE=solutions
+export SOLUTION_NAMESPACE=foundations
 export SOLUTION_SERVICE_ACCOUNT_1=
 export SOLUTION_SERVICE_ACCOUNT_2=
 export SOLUTION_SERVICE_ACCOUNT_3=
@@ -111,10 +111,11 @@ Record `PrivateHostedZoneId`, `PublicHostedZoneId`, `PublicNameServers`, `Certif
 Skip this section when `solutions` does not include `eks`.
 
 ```bash
+python3 modules/tenant-platform/scripts/check-namespace-identity.py
 bash .docs/setup/09-install-tenant-eks/04-install-eks-root.sh
 ```
 
-Creates ECR, private cluster, system/workload/admin node groups, managed add-ons (incl. Pod Identity agent, EBS CSI, Mountpoint CSI), LBC/Velero IAM + Pod Identity associations, mount + backup buckets, knowledge Pod Identity for `projector`, `semantic-runtime`, and `semantic-gateway` in namespace `knowledge`, and the solution Pod Identity role when `SOLUTION_SERVICE_ACCOUNT_1` (through `_4`) is set. Leave those variables empty to install no solution role. A named account must exist in `SOLUTION_NAMESPACE` before its pods start. The pod uses that service account and the AWS SDK default credential chain. It can use `workloads/<service-account>/` on the environment and design-assets buckets, and secrets and parameters under `/red-rover/<clientId>/<environmentId>/workloads/<service-account>/`.
+Creates ECR, private cluster, system/workload/admin node groups, managed add-ons (incl. Pod Identity agent, EBS CSI, Mountpoint CSI), LBC/Velero IAM + Pod Identity associations, mount + backup buckets, knowledge Pod Identity for `projector`, `semantic-runtime`, and `semantic-gateway` in namespace `foundations`, and the solution Pod Identity role when `SOLUTION_SERVICE_ACCOUNT_1` (through `_4`) is set. Leave those variables empty to install no solution role. `SOLUTION_NAMESPACE` must stay `foundations`. GitOps creates `foundations` before those pods start. Client application namespaces receive no direct AWS identity from this stack. A named foundations account must exist in `SOLUTION_NAMESPACE` before its pods start. The pod uses that service account and the AWS SDK default credential chain. It can use `workloads/<service-account>/` on the environment and design-assets buckets, and secrets and parameters under `/red-rover/<clientId>/<environmentId>/workloads/<service-account>/`.
 
 The current templates do not create a GitHub OIDC provider, `RedRoverGitHubImage-<client>-<environment>`, the GitOps access entry, or the deploy-key secrets. See [EKS](../../../../implementation/eks.md) and [the GitOps handoff](../../../../implementation/handoff.md). An environment that lists `eks` needs the VPC on `public-edge` with NAT so Flux can read GitHub.
 
@@ -128,7 +129,7 @@ bash .docs/setup/09-install-tenant-eks/07-install-bedrock.sh
 bash .docs/setup/09-install-tenant-eks/08-enable-invocation-logging.sh
 ```
 
-The first update adds the runtime and control-plane interface endpoints on the existing endpoint subnets. The second creates the gateway role (`inference` / `model-gateway`), one application inference profile per model id, and the guardrail. The third turns on account-level invocation logging with prompt and completion bodies off. The caller needs `bedrock:PutModelInvocationLoggingConfiguration` and `iam:PassRole` on the logging role.
+The first update adds the runtime and control-plane interface endpoints on the existing endpoint subnets. The second creates the gateway role (`foundations` / `model-gateway`), one application inference profile per model id, and the guardrail. The third turns on account-level invocation logging with prompt and completion bodies off. The caller needs `bedrock:PutModelInvocationLoggingConfiguration` and `iam:PassRole` on the logging role.
 
 Record `BedrockGatewayRoleArn`, `BedrockRuntimeEndpointId`, `BedrockControlEndpointId`, `Model1InferenceProfileArn`, `GuardrailArn`, `GuardrailVersion`. The Flux gateway invokes the profile ARN and sends the guardrail ARN plus the published version on every call.
 
@@ -138,7 +139,7 @@ Record `BedrockGatewayRoleArn`, `BedrockRuntimeEndpointId`, `BedrockControlEndpo
 bash .docs/setup/09-install-tenant-eks/05-verify-tenant-eks.sh
 ```
 
-The script checks only the names in `SOLUTIONS`. EKS: private API, node groups Active, LBC role and association, a Pod Identity association for each named solution service account, mount and backup buckets. Edge: public-edge exposure, ACM, Web ACL, WAF logging, and public-edge subnet tags. Bedrock: both endpoints available with private DNS, the gateway Pod Identity association, an `ACTIVE` profile, a published guardrail version, and invocation logging with data delivery off.
+The script checks only the names in `SOLUTIONS`. EKS: private API, node groups Active, LBC role and association, knowledge and gateway associations in `foundations`, no Pod Identity association in `$CLIENT_ID`, a Pod Identity association for each named solution service account, mount and backup buckets. Edge: public-edge exposure, ACM, Web ACL, WAF logging, and public-edge subnet tags. Bedrock: both endpoints available with private DNS, the gateway Pod Identity association, an `ACTIVE` profile, a published guardrail version, and invocation logging with data delivery off.
 
 ## Public Ingress contract (after LBC install)
 

@@ -338,7 +338,7 @@ Resources:
     Type: AWS::IAM::Role
     Properties:
       RoleName: !Sub 'RedRoverBedrockGateway-${ClientId}-${EnvironmentId}'
-      Description: Pod Identity for model-gateway in namespace inference
+      Description: Pod Identity for model-gateway in namespace foundations
       AssumeRolePolicyDocument:
         Version: '2012-10-17'
         Statement:
@@ -351,7 +351,7 @@ Resources:
               - sts:TagSession
             Condition:
               StringEquals:
-                aws:RequestTag/kubernetes-namespace: inference
+                aws:RequestTag/kubernetes-namespace: foundations
                 aws:RequestTag/kubernetes-service-account: model-gateway
                 aws:RequestTag/eks-cluster-name: !Ref ClusterName
       Tags:
@@ -629,7 +629,7 @@ Resources:
     Type: AWS::EKS::PodIdentityAssociation
     Properties:
       ClusterName: !Ref ClusterName
-      Namespace: inference
+      Namespace: foundations
       ServiceAccount: model-gateway
       RoleArn: !GetAtt GatewayRole.Arn
 
@@ -655,7 +655,7 @@ Outputs:
   InvocationLoggingRoleArn:
     Value: !GetAtt InvocationLoggingRole.Arn
   GatewayNamespace:
-    Value: inference
+    Value: foundations
   GatewayServiceAccount:
     Value: model-gateway
   Model1InferenceProfileArn:

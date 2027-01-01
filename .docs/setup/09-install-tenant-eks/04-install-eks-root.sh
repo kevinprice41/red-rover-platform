@@ -3,6 +3,11 @@
 set -euo pipefail
 export AWS_PAGER=""
 
+: "${SOLUTION_NAMESPACE:=foundations}"
+if [[ "$SOLUTION_NAMESPACE" != "foundations" ]]; then
+  printf 'FAIL: SOLUTION_NAMESPACE must be foundations\n' >&2
+  exit 1
+fi
 : "${AWS_REGION:?}"
 : "${EXECUTION_ROLE_ARN:?}"
 : "${EKS_ROOT_TEMPLATE_URL:?}"
@@ -13,7 +18,6 @@ export AWS_PAGER=""
 : "${EKS_STORAGE_TEMPLATE_URL:?}"
 : "${EKS_WORKLOAD_IDENTITY_TEMPLATE_URL:?}"
 : "${EKS_KNOWLEDGE_TEMPLATE_URL:?}"
-: "${SOLUTION_NAMESPACE:=solutions}"
 : "${SOLUTION_SERVICE_ACCOUNT_1:=}"
 : "${SOLUTION_SERVICE_ACCOUNT_2:=}"
 : "${SOLUTION_SERVICE_ACCOUNT_3:=}"
